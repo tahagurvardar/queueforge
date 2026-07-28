@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.temp
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+benchmark-results/

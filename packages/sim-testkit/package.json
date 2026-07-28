@@ -1,0 +1,14 @@
+{
+  "name": "@queueforge/sim-testkit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@queueforge/sim-core": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "harness": "tsx src/cli.ts",
+    "typecheck": "tsc -b --pretty false"
+  }
+}
