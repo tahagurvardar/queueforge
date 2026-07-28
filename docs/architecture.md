@@ -1,4 +1,4 @@
-# Phase 1 architecture
+# Simulation engine architecture
 
 ## Boundary
 
@@ -78,6 +78,6 @@ Runs terminate through:
 
 Bounded and stopped summaries set `isComplete` to `false`. Busy resources are closed at the terminal timestamp so partial utilisation remains event-auditable.
 
-## Future adapter seam
+## Browser adapter seam
 
-A Phase 2 Web Worker should own one simulation instance and translate validated protocol commands to this narrow API. It should reject stale run IDs and version mismatches outside the core. No changes to scheduling or simulated-time semantics are required.
+The Phase 2A Web Worker owns one simulation instance and translates validated protocol commands to this narrow API. It rejects stale run IDs and version mismatches outside the core. No changes to scheduling or simulated-time semantics were required. See [Web Worker architecture](./web-worker-architecture.md) for the browser boundary.

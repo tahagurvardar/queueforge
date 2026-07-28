@@ -2,14 +2,13 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  phase-one:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +25,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e

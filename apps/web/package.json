@@ -1,0 +1,20 @@
+{
+  "name": "@queueforge/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "e2e": "playwright test",
+    "lint": "eslint .",
+    "start": "next start",
+    "test": "vitest run --config vitest.config.ts",
+    "typecheck": "tsc --noEmit --pretty false"
+  },
+  "dependencies": {
+    "@queueforge/sim-core": "workspace:*",
+    "next": "16.2.12",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  }
+}
