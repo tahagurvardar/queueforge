@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">QueueForge</title>
+  <rect width="64" height="64" rx="14" fill="#165f4a"/>
+  <path d="M15 18h21c8.3 0 15 6.7 15 15s-6.7 15-15 15H25" fill="none" stroke="#f7f5ef" stroke-width="7" stroke-linecap="round"/>
+  <path d="M18 28h18M18 38h13" fill="none" stroke="#9ed0b9" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="47" cy="49" r="5" fill="#f1b44c"/>
+</svg>

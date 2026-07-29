@@ -1,0 +1,26 @@
+{
+  "name": "@queueforge/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "e2e": "playwright test",
+    "e2e:compat": "playwright test --config playwright.compat.config.ts",
+    "lint": "eslint .",
+    "start": "next start",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
+    "test": "vitest run --config vitest.config.ts",
+    "test:a11y": "playwright test --config playwright.a11y.config.ts",
+    "typecheck": "tsc --noEmit --pretty false"
+  },
+  "dependencies": {
+    "@queueforge/sim-core": "workspace:*",
+    "next": "16.2.12",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.5"
+  }
+}
