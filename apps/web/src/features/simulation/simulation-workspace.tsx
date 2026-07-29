@@ -264,7 +264,7 @@ export function SimulationWorkspace({
     <main className="container workspace-shell">
       <section className="workspace-intro">
         <div>
-          <p className="eyebrow">Interactive operations laboratory · Phase 3</p>
+          <p className="eyebrow">Interactive operations laboratory</p>
           <h1>Build a scenario. Inspect every bounded projection.</h1>
         </div>
         <div className="stack">
@@ -711,8 +711,8 @@ export function SimulationWorkspace({
 
       <footer className="workspace-footer">
         QueueForge uses synthetic assumptions for engineering education. It does
-        not predict restaurant performance. Phase 3 persistence is browser-local
-        only, with no accounts, sync, server database, imports, or deployment.
+        not predict restaurant performance. Persistence is browser-local only,
+        with no accounts, sync, server database, or imports.
       </footer>
     </main>
   );

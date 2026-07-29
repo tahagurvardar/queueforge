@@ -108,6 +108,9 @@ describe("PersistenceProvider", () => {
     await waitFor(() =>
       expect(screen.getByTestId("scenario-count").textContent).toBe("1"),
     );
+    expect(screen.getAllByRole("status").at(-1)?.textContent).toBe(
+      "Local library ready with 1 scenario and 0 runs.",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save fixture" }));
     await waitFor(() =>
       expect(

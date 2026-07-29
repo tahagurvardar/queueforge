@@ -56,7 +56,12 @@ export function EventTimeline({
             : `No ${filter.toLowerCase()} events are present in the recent window.`}
         </p>
       ) : (
-        <ol className="event-list" data-testid="filtered-event-list">
+        <ol
+          aria-label="Scrollable recent simulation events"
+          className="event-list"
+          data-testid="filtered-event-list"
+          tabIndex={0}
+        >
           {visibleEvents.map((event) => {
             const description = describeEvent(event);
             return (

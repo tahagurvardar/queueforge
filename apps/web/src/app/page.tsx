@@ -104,7 +104,7 @@ export default function HomePage(): ReactNode {
       <section className="section">
         <div className="container boundary-callout">
           <div>
-            <p className="eyebrow">Phase 3 boundary</p>
+            <p className="eyebrow">Release boundary</p>
             <h2>An interactive simulation laboratory—not a forecast.</h2>
           </div>
           <p>
@@ -112,7 +112,8 @@ export default function HomePage(): ReactNode {
             terminal runs, deterministic replay checks, a shared-workload
             strategy comparison, and explicit JSON/CSV exports. It has no
             accounts, cloud sync, server database, imports, sharing, or
-            real-world forecasting.
+            real-world forecasting. The application must still be loaded from
+            its deployed site; it is not an offline-first or installable app.
           </p>
           <p className="disclaimer">
             All data is synthetic. Results are educational model outputs, not

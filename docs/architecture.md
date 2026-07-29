@@ -1,4 +1,23 @@
-# Simulation engine architecture
+# QueueForge v1 architecture
+
+```mermaid
+flowchart TB
+  React["Next.js / React main thread"]
+  SimWorker["Interactive simulation Worker"]
+  CompareWorker["Strategy comparison Worker"]
+  Core["Framework-independent sim-core"]
+  IndexedDB["IndexedDB repository"]
+  Downloads["Explicit JSON / CSV downloads"]
+
+  React -->|"validated commands"| SimWorker
+  React -->|"validated comparison job"| CompareWorker
+  SimWorker --> Core
+  CompareWorker --> Core
+  SimWorker -->|"bounded immutable projections"| React
+  CompareWorker -->|"two authoritative summaries"| React
+  React <--> IndexedDB
+  React --> Downloads
+```
 
 ## Boundary
 
@@ -86,4 +105,42 @@ React owns editable drafts, source selection, bounded presentation history, even
 
 Replay reuses the simulation Worker rather than introducing another engine path. Eligibility requires a naturally completed record with the current engine and scenario schema. Verification uses the saved operational facts and canonical metrics while ignoring lifecycle-only pause/resume differences.
 
-No changes to scheduling, engine version, or simulated-time semantics were required. See [Web Worker architecture](./web-worker-architecture.md) for the browser boundaries.
+No release-hardening change modifies scheduling, engine version, or
+simulated-time semantics. See
+[Web Worker architecture](./web-worker-architecture.md) for the browser
+boundaries.
+
+## Persistence, replay, and export trust boundaries
+
+The `queueforge` IndexedDB schema version is `1`. The `scenarios` store contains
+version-1 validated configurations; the `runs` store contains version-1
+terminal summaries and exact accepted configurations. Scenario and run limits
+are 30 and 50. Unique result keys make duplicate run writes idempotent, while
+one read-write transaction saves or rejects both sides of a comparison.
+
+Every read recalculates configuration and result digests, checks record
+versions, rejects future or malformed data, and returns a deep-frozen defensive
+clone. Neither workloads, domain-event streams, active Worker state, nor bounded
+React projections cross the persistence boundary.
+
+Replay is compatible only with naturally completed records using engine
+`1.0.1` and the current scenario schema. Verification compares raw canonical
+engine version, workload, operational events, final state, termination,
+processed scheduled events, duration, and each metric field. Historical records
+are never rewritten by replay.
+
+Exports use version-1 envelopes, bounded UTF-8 size, safe filenames, RFC 4180
+escaping, and spreadsheet-formula protection that preserves legitimate numeric
+values. Blob URLs are revoked immediately after the browser receives the
+download action.
+
+## Production boundary
+
+The application has no server simulation, API route, account, remote database,
+analytics origin, external font, or third-party runtime script. Security headers
+deny framing and unused browser capabilities, limit origins to self, and retain
+only the inline script/style allowances required by Next.js hydration.
+
+The application release is `1.0.0`; engine `1.0.1`, database schema `1`, record
+versions, export versions, and Worker protocol versions are independent
+compatibility concepts.

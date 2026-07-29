@@ -113,12 +113,14 @@ function ScenarioCard({
         <Link
           className="button button--primary"
           href={`/simulate?scenario=${encodeURIComponent(record.id)}`}
+          prefetch={false}
         >
           Open in simulation
         </Link>
         <Link
           className="button button--secondary"
           href={`/compare?scenario=${encodeURIComponent(record.id)}`}
+          prefetch={false}
         >
           Compare
         </Link>
@@ -296,7 +298,7 @@ export function LibraryView(): ReactNode {
     <main className="container workspace-shell">
       <section className="workspace-intro">
         <div>
-          <p className="eyebrow">Browser-local records · Phase 3</p>
+          <p className="eyebrow">Browser-local records</p>
           <h1>Your scenarios and authoritative run summaries.</h1>
         </div>
         <p>
@@ -304,7 +306,8 @@ export function LibraryView(): ReactNode {
           IndexedDB. There is no account, cloud sync, upload, or silent
           retention cleanup. No advertisers or external services are involved.
           Clearing browser site data removes this library. Explicit downloads
-          may contain the synthetic scenarios you created.
+          may contain the synthetic scenarios you created. Private browsing and
+          storage quotas can behave differently between browsers.
         </p>
       </section>
 
@@ -384,8 +387,9 @@ export function LibraryView(): ReactNode {
       </Panel>
 
       <footer className="workspace-footer">
-        Exports are explicit downloads. QueueForge does not import records or
-        transmit library contents.
+        JSON and CSV downloads are the only manual backups in v1.0.0. QueueForge
+        does not import records or transmit library contents, and the live
+        application still requires the deployed site to load.
       </footer>
     </main>
   );

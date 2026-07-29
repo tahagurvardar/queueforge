@@ -1,4 +1,4 @@
-# Phase 3 web, worker, and local persistence architecture
+# Web, Worker, and local-persistence architecture
 
 ## Current routes and scope
 
@@ -10,7 +10,11 @@
 - `/library` lists browser-local scenarios and terminal runs.
 - `/runs/[runRecordId]` shows a saved configuration and authoritative summary.
 
-Phase 3 provides native browser-local IndexedDB persistence, explicit replay, and JSON/CSV download exports. It does not provide imports, accounts, server databases, remote simulation APIs, server simulation, sharing, cloud sync, external analytics, or deployment. The public experience is synthetic and non-predictive.
+The v1 application provides native browser-local IndexedDB persistence,
+explicit replay, and JSON/CSV downloads. It does not provide imports, accounts,
+server databases, remote simulation APIs, server simulation, sharing, cloud
+sync, external analytics, or offline installation. The public experience is
+synthetic and non-predictive.
 
 ## Scenario sources and validation
 
@@ -96,6 +100,24 @@ pnpm build
 pnpm check
 pnpm harness
 pnpm e2e
+pnpm e2e:compat
+pnpm test:a11y
+pnpm release:check
 ```
 
-`pnpm check` covers all non-browser checks through Phase 3. `pnpm e2e` runs bounded preset, deterministic custom, invalid-form, persistence/reload, replay verification, comparison, export, and responsive Chromium paths against the production application after a build.
+`pnpm check` preserves the non-browser developer gate. `pnpm e2e` runs the full
+Chromium product flow and lifecycle/header regressions. `pnpm e2e:compat` is a
+smaller Firefox/WebKit capability smoke. `pnpm test:a11y` scans the important
+application states. `pnpm release:check` composes every deterministic
+non-deployment gate once.
+
+## Public limits and known boundaries
+
+- At most 30 scenarios and 50 runs are persisted.
+- Visible event history is capped at 80; presentation history at 160; queue
+  previews at five entities per stage.
+- Record and export payloads are capped at 2 MB.
+- Workers, timers, database connections, and Blob URLs have explicit cleanup.
+- Local-record routes are no-index and are not public share links.
+- The production application requires its deployed origin to load; no service
+  worker or offline shell exists.

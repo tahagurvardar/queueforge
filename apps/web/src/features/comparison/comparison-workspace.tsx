@@ -310,9 +310,7 @@ export function ComparisonWorkspace({
     <main className="container workspace-shell">
       <section className="workspace-intro">
         <div>
-          <p className="eyebrow">
-            Shared-workload strategy laboratory · Phase 3
-          </p>
+          <p className="eyebrow">Shared-workload strategy laboratory</p>
           <h1>Compare scheduling rules without changing the demand.</h1>
         </div>
         <p>

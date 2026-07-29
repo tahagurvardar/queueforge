@@ -52,6 +52,12 @@ QueueForge does not model food safety, inventory, equipment dependencies, prepar
 
 Results compare behavior inside this synthetic model. They do not establish an overall best strategy, predict a real restaurant, or recommend real staffing.
 
+QueueForge also does not model production availability. Browser-local records
+are not cloud backups, may be unavailable in private browsing, and disappear
+when site data is cleared. The application must load from its deployed origin
+before IndexedDB records can be used. JSON/CSV download is the only manual
+backup mechanism in v1; import is intentionally absent.
+
 ## Comparison interpretation
 
 The comparison interface controls workload variation by generating one immutable workload from the submitted scenario and passing it to both strategies. A matching workload digest is the visible fairness proof. Reported deltas are `SEPT-with-ageing minus FIFO` for that synthetic workload only.

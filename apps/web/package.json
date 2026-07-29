@@ -1,14 +1,17 @@
 {
   "name": "@queueforge/web",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "build": "next build",
     "dev": "next dev",
     "e2e": "playwright test",
+    "e2e:compat": "playwright test --config playwright.compat.config.ts",
     "lint": "eslint .",
     "start": "next start",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "test": "vitest run --config vitest.config.ts",
+    "test:a11y": "playwright test --config playwright.a11y.config.ts",
     "typecheck": "tsc --noEmit --pretty false"
   },
   "dependencies": {

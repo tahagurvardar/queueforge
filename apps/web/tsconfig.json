@@ -20,7 +20,11 @@
   },
   "include": [
     ".next/types/**/*.ts",
+    "e2e/**/*.ts",
     "next-env.d.ts",
+    "playwright.*.config.ts",
+    "playwright.config.ts",
+    "screenshots/**/*.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "test/**/*.ts",

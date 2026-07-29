@@ -82,6 +82,35 @@ body {
   text-underline-offset: 0.35rem;
 }
 
+.wordmark {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.65rem;
+  font-weight: 850;
+  letter-spacing: -0.025em;
+  text-decoration: none;
+}
+
+.wordmark__mark {
+  align-items: center;
+  background: var(--accent);
+  border-radius: 0.55rem;
+  color: white;
+  display: inline-flex;
+  font-size: 0.72rem;
+  height: 2rem;
+  justify-content: center;
+  letter-spacing: -0.05em;
+  width: 2rem;
+}
+
+.wordmark small {
+  color: var(--ink-soft);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 button,
 select,
 input {
@@ -102,6 +131,26 @@ select {
 
 a {
   color: inherit;
+}
+
+.system-screen {
+  align-items: center;
+  display: grid;
+  min-height: calc(100vh - 4.5rem);
+  padding-block: clamp(3rem, 10vw, 8rem);
+}
+
+.system-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-large);
+  box-shadow: var(--shadow);
+  max-width: 52rem;
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+}
+
+.system-card h1 {
+  font-size: clamp(2.25rem, 7vw, 4.5rem);
 }
 
 h1,
@@ -856,6 +905,7 @@ h3 {
 }
 
 .visually-hidden,
+.sr-only,
 .sr-status {
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
@@ -960,7 +1010,7 @@ h3 {
   }
 }
 
-/* Phase 2B simulation laboratory */
+/* Simulation laboratory */
 .phase-two-layout {
   align-items: start;
   display: grid;
@@ -1605,7 +1655,7 @@ h3 {
   }
 }
 
-/* Phase 3: browser-local library, replay, exports, and comparison */
+/* Browser-local library, replay, exports, and comparison */
 
 .stack {
   display: grid;

@@ -111,8 +111,11 @@ export function PersistenceProvider({
       setRuns(nextRuns);
       setAvailability("available");
       setError(null);
+      const scenarioLabel =
+        nextScenarios.length === 1 ? "scenario" : "scenarios";
+      const runLabel = nextRuns.length === 1 ? "run" : "runs";
       setAnnouncement(
-        `Local library ready with ${nextScenarios.length} scenarios and ${nextRuns.length} runs.`,
+        `Local library ready with ${nextScenarios.length} ${scenarioLabel} and ${nextRuns.length} ${runLabel}.`,
       );
     } catch (caught) {
       handleError(caught);

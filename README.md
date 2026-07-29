@@ -1,134 +1,219 @@
 # QueueForge
 
-QueueForge is a deterministic discrete-event simulation of a takeaway restaurant. Phase 3 adds browser-local scenario/run persistence, deterministic replay verification, same-workload strategy comparison, and explicit exports while keeping the framework-independent engine as the sole authority over simulation correctness.
+QueueForge is a deterministic discrete-event operations laboratory for a
+synthetic takeaway restaurant. It makes queue behavior visible, compares FIFO
+with SEPT-with-ageing against the same workload, and verifies that saved runs
+can be reproduced exactly.
 
-The same validated scenario, seed, workload plan, strategy, and engine version produce the same ordered operational events, final domain state, and metrics.
+The project is an engineering demonstration, not a restaurant forecast or
+staffing recommendation.
 
-## What is implemented
+## Release candidate
 
-- Pure TypeScript simulation package with no runtime dependencies
-- Seeded exponential arrivals and immutable workload plans
-- Independent random streams for arrivals, complexity, service variation, and patience
-- Stable priority scheduling by timestamp, event precedence, and insertion sequence
-- Customer, order, resource, and simulation state transitions
-- FIFO ordering and pickup queues
-- FIFO kitchen scheduling
-- Shortest Estimated Processing Time kitchen scheduling with maximum-wait ageing
-- Pre-order abandonment with safe stale patience events
-- Worker-friendly `start`, `pause`, `resume`, `step`, `advance`, `stop`, and `reset` controls
-- Event-derived waits, throughput, abandonment, utilisation, queue-area, fairness, and bottleneck-candidate metrics
-- Event-count and simulated-time safety termination
-- Workload, event, operational-event, and final-state digests
-- Same-workload strategy comparison
-- Next.js App Router landing page and responsive simulation workspace
-- Three deeply immutable presets plus an editable, serialisable custom draft model
-- Friendly UI validation followed by authoritative public engine validation
-- Explicit selected-draft versus active-Worker configuration
-- Dedicated browser Web Worker with a versioned, runtime-validated protocol
-- Incremental event delivery and immutable snapshot projection
-- Main-thread playback cadence with single-flight bounded advances
-- Capped queue/entity previews and actual customer-state projections
-- Capped 160-sample presentation history with an accessible SVG queue chart
-- Capped recent-event timeline with stable category filtering
-- Expanded authoritative terminal metrics and deterministic digests
-- Versioned native IndexedDB repository for up to 30 scenarios and 50 terminal runs
-- Browser-local scenario library with rename, duplicate, delete, load, compare, and JSON export actions
-- Idempotent saved-run records with complete/partial semantics and JSON/CSV exports
-- Deterministic replay eligibility and authoritative digest/metric verification
-- Separate comparison Worker that executes FIFO and SEPT-with-ageing against one workload
-- Atomic two-record comparison persistence and responsive side-by-side metric reporting
-- Node.js demonstration harness and automated CI
+The application is prepared for a final independent audit and deployment. A
+public demo URL will be added only after the audited build is deployed; the
+repository does not claim a live production environment yet.
 
-## Requirements
+| Landing                                                         | Simulation                                                                         |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| ![QueueForge landing page](docs/assets/screenshots/landing.png) | ![QueueForge terminal simulation](docs/assets/screenshots/simulation-terminal.png) |
+
+| Comparison                                                          | Local library                                                                  |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| ![FIFO and SEPT comparison](docs/assets/screenshots/comparison.png) | ![Browser-local scenario and run library](docs/assets/screenshots/library.png) |
+
+## What QueueForge demonstrates
+
+- A pure TypeScript simulation engine with no runtime dependencies.
+- Seeded workload generation and independent deterministic random streams.
+- Stable scheduling by timestamp, event precedence, and insertion sequence.
+- FIFO and SEPT-with-ageing kitchen strategies.
+- A dedicated simulation Worker with start, pause, step, resume, stop, and
+  reset controls.
+- A separate comparison Worker that gives both strategies the same immutable
+  workload.
+- Preset and validated custom scenarios with explicit draft/active separation.
+- Bounded live queue projections, customer flow, SVG history, event filters,
+  and terminal metrics.
+- Browser-local IndexedDB records with defensive validation and explicit limits.
+- Deterministic replay verification across engine, workload, operational events,
+  final state, termination, duration, event count, and complete raw metrics.
+- Atomic two-record comparison saving.
+- Versioned JSON and formula-safe CSV downloads.
+- Branded failure handling, metadata, security headers, and release automation.
+
+## Why deterministic discrete-event simulation?
+
+QueueForge advances from one scheduled operational event to the next. Wall-clock
+speed controls only how quickly the browser requests bounded batches; it does
+not affect simulated timestamps or decisions.
+
+For one validated scenario, seed, workload, strategy, and engine version, the
+same run produces the same ordered operational events, final state, and metrics.
+That makes regressions inspectable and strategy comparisons fair.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["Next.js presentation<br/>drafts, controls, bounded projections"]
+  SIMW["Simulation Worker"]
+  COMPW["Comparison Worker"]
+  CORE["sim-core<br/>sole simulation authority"]
+  IDB["IndexedDB<br/>validated scenarios + summaries"]
+  EXPORT["Explicit JSON / CSV downloads"]
+
+  UI -->|"versioned commands"| SIMW
+  UI -->|"comparison job"| COMPW
+  SIMW --> CORE
+  COMPW --> CORE
+  SIMW -->|"immutable snapshots + events"| UI
+  COMPW -->|"same-workload summaries"| UI
+  UI <--> IDB
+  UI --> EXPORT
+```
+
+`packages/sim-core` owns simulated time, workload generation, state machines,
+scheduling, events, digests, and metrics. React never executes simulation
+semantics. The main thread owns only editable drafts, lifecycle intent, bounded
+presentation state, browser-local persistence actions, and rendering.
+
+The simulation Worker owns one interactive run. The comparison Worker generates
+one workload and runs FIFO and SEPT-with-ageing independently. IndexedDB stores
+only validated configurations and terminal summaries—never workloads, event
+streams, projection histories, active simulations, or React state.
+
+See [architecture](docs/architecture.md),
+[methodology](docs/methodology.md), and
+[Worker architecture](docs/web-worker-architecture.md). Dependency findings and
+the release decision are recorded in the
+[dependency audit](docs/dependency-audit.md).
+
+## Efficiency and fairness
+
+QueueForge reports raw outcomes rather than declaring a winner. SEPT can reduce
+some waits by preferring short estimated preparation times, while ageing limits
+indefinite delay for older orders. FIFO preserves arrival order. Throughput,
+abandonment, waits, queue lengths, utilization, and complexity-group results can
+move in different directions; there is no universal score.
+
+## Routes
+
+| Route                 | Purpose                                            |
+| --------------------- | -------------------------------------------------- |
+| `/`                   | Product and model introduction                     |
+| `/simulate`           | Preset/custom interactive simulation and replay    |
+| `/compare`            | Same-workload FIFO versus SEPT-with-ageing         |
+| `/library`            | Browser-local scenarios and terminal run summaries |
+| `/runs/[runRecordId]` | No-index detail view for one local record          |
+
+Query parameters containing local record identifiers are validated and are not
+public share links.
+
+## Local development
+
+Requirements:
 
 - Node.js 22 or newer
 - pnpm 11.9.0
 
-## Run it
-
 ```bash
-pnpm install
-pnpm check
-pnpm harness
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The harness generates one workload, executes both kitchen strategies against it, and prints compact JSON summaries with the shared workload digest.
-
-`pnpm dev` builds the framework-independent engine and starts the web application. Open `/` for the product introduction, `/simulate` for the preset/custom workspace, `/compare` for shared-workload strategy execution, or `/library` for browser-local records. Saved run details use `/runs/[runRecordId]`. The production browser paths are available through `pnpm e2e` after `pnpm build` and installing Playwright Chromium.
-
-## Package API
-
-```ts
-import {
-  DEFAULT_SCENARIO,
-  compareStrategies,
-  createSimulation,
-  generateWorkload,
-} from "@queueforge/sim-core";
-
-const workload = generateWorkload(DEFAULT_SCENARIO);
-const simulation = createSimulation(DEFAULT_SCENARIO, workload, "SEPT_AGING");
-
-simulation.start();
-simulation.advance(50);
-simulation.pause();
-simulation.step();
-simulation.resume();
-
-const summary = simulation.runToCompletion();
-const comparison = compareStrategies(DEFAULT_SCENARIO, workload);
-```
-
-`advance()` is deliberately synchronous and bounded. The simulation Web Worker adapter decides how often to call it; browser timers and playback speed never affect simulated timestamps or strategy decisions.
-
-## Browser scenario model
-
-The `/simulate` route has two explicit sources:
-
-- **Preset** keeps Steady Lunch, Lunch Rush, and Understaffed Kitchen immutable.
-- **Custom** starts from QueueForge defaults or a copied preset and stores partially entered user-facing values in a UI-only `ScenarioDraft`.
-
-Custom durations are entered as labelled simulated minutes or seconds. `draftToScenario` converts them to safe integer milliseconds only after friendly field and range validation. The resulting configuration must also pass `validateScenario(config, "public")`; the Worker validates it independently once more before workload generation.
-
-Editing a draft or switching source never alters an active run. Initialisation is a deliberate replacement action. The active configuration panel retains a read-only clone of the exact accepted submission and stays tied to that Worker run.
-
-Live queue maxima and the SVG chart come from at most 160 accepted snapshot samples. Queue previews show at most five entities per stage. The recent event window retains at most 80 events and filters that bounded window without mutating it. These are transient presentation projections, not persisted authoritative analytics.
-
-## Browser-local persistence and replay
-
-The `queueforge` IndexedDB database currently uses schema version `1` with `scenarios` and `runs` stores. Opening is lazy and client-only. Repository interfaces isolate React from raw IndexedDB and allow the same semantics to be exercised with an in-memory test double.
-
-Saved scenarios contain only a validated, defensively cloned configuration, its recalculated digest, version, identity, and timestamps. Saved runs contain the exact accepted configuration and authoritative terminal `SimulationSummary`; workloads, domain-event histories, presentation projections, and React state are deliberately excluded. Capacity failures never silently delete older records.
-
-Replay is explicit. `/simulate?replay=…` loads an eligible complete current-engine record into the workspace without initialising it. The existing simulation Worker then executes the saved configuration. Verification compares the workload, operational-event and final-state digests, processed event count, simulated duration, termination, and canonical raw metrics. Results are reported as `VERIFIED`, `MISMATCH`, `INCOMPATIBLE`, or `NOT_COMPLETED`.
-
-JSON exports use versioned readable envelopes. CSV exports use stable headers, raw milliseconds/ratios, RFC 4180 escaping, and spreadsheet-formula protection. Exports are capped at 2 MB, downloaded through a short-lived object URL, and never uploaded or imported.
-
-## Strategy comparison
-
-`/compare` sends a validated preset, custom draft, or copied saved scenario to a separate comparison Worker. That Worker generates one immutable workload and runs FIFO and SEPT-with-ageing independently with `compareStrategies`. Both summaries must report the same workload digest. The interface shows raw side-by-side metrics and differences without declaring a winner. Saving a comparison preflights capacity and writes both run records atomically under one group identity.
-
-## Repository layout
-
-```text
-apps/
-  web/           Next.js UI, worker protocol, runtime adapter, and browser tests
-packages/
-  sim-core/      Framework-independent engine
-  sim-testkit/   Node harness and fixture helpers
-docs/
-  architecture.md
-  methodology.md
-  web-worker-architecture.md
-```
+Open `http://localhost:3000`. `NEXT_PUBLIC_APP_URL` is optional locally; copy
+`.env.example` only when testing canonical metadata.
 
 ## Verification
 
-The test suite is strictly typechecked with a dedicated no-emit TypeScript configuration and uses deterministic fixtures with independent hand-calculated metric expectations. It covers state-transition rejection, queue ordering, ageing, abandonment, equal-time precedence, pause/step/resume equivalence, batch-size independence, bounds, imported-workload integrity, reset determinism, custom draft conversion, UI validation, bounded projections, filters, chart geometry, terminal summaries, and real-Worker preset/custom browser paths.
+Focused commands remain available:
 
-QueueForge uses synthetic assumptions for engineering education and demonstration. It does not predict real restaurant performance or recommend real staffing.
+```bash
+pnpm check
+pnpm harness
+pnpm e2e
+pnpm e2e:compat
+pnpm test:a11y
+```
 
-The current product has no record import, authentication, server database, remote simulation API, server-side simulation, cloud synchronisation, sharing, external analytics, or deployment. Browser-local records disappear when site data is cleared and do not sync between browsers or profiles.
+The complete non-deployment release gate is:
 
-No advertisers or external services receive local library data. Explicit downloads may contain the synthetic scenarios created by the user.
+```bash
+pnpm release:check
+```
+
+It runs formatting, lint, strict typechecking, engine/web tests, the production
+build, deterministic harness, Chromium regression, Firefox/WebKit compatibility,
+accessibility scans, and repository hygiene without repeating the expensive
+suites through `pnpm check`.
+
+Portfolio screenshots are deterministic and intentionally separate from normal
+CI:
+
+```bash
+pnpm screenshots
+```
+
+## Technology
+
+- TypeScript
+- Next.js App Router and React
+- Dedicated module Web Workers
+- Native IndexedDB
+- Vitest and Testing Library
+- Playwright with Chromium, Firefox, and WebKit
+- axe-core browser accessibility analysis
+- GitHub Actions
+
+No charting, state-management, database, analytics, font, authentication, or
+cloud-storage library is used.
+
+## Version boundaries
+
+| Concept                        | Version                                   |
+| ------------------------------ | ----------------------------------------- |
+| QueueForge application release | `1.0.0`                                   |
+| Deterministic engine           | `1.0.1`                                   |
+| IndexedDB schema               | `1`                                       |
+| Scenario/run records           | `1`                                       |
+| Export envelopes               | `1`                                       |
+| Worker protocols               | independently versioned in their adapters |
+
+These values intentionally describe different compatibility boundaries.
+
+## Security, privacy, and storage
+
+QueueForge has no accounts, server database, external analytics, advertising,
+remote simulation API, or cloud synchronization. Security headers restrict
+framing, capabilities, referrers, content types, and origins while retaining the
+narrow inline-script/style allowances Next.js production hydration requires.
+
+Scenarios and summaries exist only in the same browser profile. Clearing site
+data removes them; private mode and quotas may behave differently. The deployed
+site must still load before local records can be used—QueueForge is not a PWA or
+offline-first application. JSON/CSV downloads are the only manual backups and
+import is unavailable in `1.0.0`.
+
+Exports leave the application boundary and must be handled like ordinary local
+files. See [SECURITY.md](SECURITY.md).
+
+## Repository
+
+```text
+apps/web/             Next.js UI, Workers, persistence, and browser tests
+packages/sim-core/    Framework-independent deterministic engine
+packages/sim-testkit/ Node harness
+docs/                 Architecture, methodology, deployment, and release notes
+scripts/              Release-candidate repository checks
+```
+
+## Deployment readiness
+
+The Vercel Hobby-compatible monorepo workflow is documented in
+[docs/deployment.md](docs/deployment.md). This release-candidate task does not
+link or deploy a Vercel project.
+
+## Licence
+
+MIT © 2026 Taha Gürvardar. See [LICENSE](LICENSE).
