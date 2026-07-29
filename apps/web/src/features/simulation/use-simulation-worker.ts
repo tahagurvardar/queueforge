@@ -15,6 +15,11 @@ import {
   type SimulationWorkerResponse,
 } from "./protocol";
 import { getPlaybackSetting, type PlaybackSpeed } from "./playback";
+import {
+  appendProjectionSample,
+  sampleProjection,
+  type ProjectionSample,
+} from "./projection-history";
 
 const RECENT_EVENT_LIMIT = 80;
 
@@ -31,15 +36,19 @@ type ConnectionStatus = "connecting" | "ready" | "unavailable" | "failed";
 
 interface PendingCommand {
   readonly command: SimulationWorkerCommand;
+  readonly previousRunId: string | null;
 }
 
 interface WorkerState {
   readonly connection: ConnectionStatus;
+  readonly initialisationPending: boolean;
   readonly runId: string | null;
+  readonly acceptedInitialisations: number;
   readonly workloadDigest: string | null;
   readonly engineVersion: string | null;
   readonly snapshot: SimulationSnapshot | null;
   readonly recentEvents: readonly DomainEvent[];
+  readonly projectionHistory: readonly ProjectionSample[];
   readonly summary: SimulationSummary | null;
   readonly error: string | null;
   readonly announcement: string;
@@ -48,6 +57,7 @@ interface WorkerState {
 type WorkerAction =
   | { readonly type: "CONNECTING" }
   | { readonly type: "READY" }
+  | { readonly type: "INITIALISING" }
   | {
       readonly type: "PROJECTION";
       readonly response: Exclude<
@@ -67,11 +77,14 @@ type WorkerAction =
 
 const INITIAL_STATE: WorkerState = {
   connection: "connecting",
+  initialisationPending: false,
   runId: null,
+  acceptedInitialisations: 0,
   workloadDigest: null,
   engineVersion: null,
   snapshot: null,
   recentEvents: [],
+  projectionHistory: [],
   summary: null,
   error: null,
   announcement: "Connecting to the simulation worker.",
@@ -161,13 +174,31 @@ function workerReducer(state: WorkerState, action: WorkerAction): WorkerState {
         error: null,
         announcement: "Simulation worker ready.",
       };
+    case "INITIALISING":
+      return {
+        ...state,
+        initialisationPending: true,
+        error: null,
+        announcement:
+          "Playback stopped while the Worker validates the replacement scenario.",
+      };
     case "PROJECTION": {
       const { response } = action;
       const isInitialised = response.type === "INITIALISED";
+      const resetsPresentation =
+        isInitialised || response.type === "RESET_COMPLETED";
+      const projectionHistory = appendProjectionSample(
+        resetsPresentation ? [] : state.projectionHistory,
+        sampleProjection(response.snapshot),
+      );
       return {
         ...state,
         connection: "ready",
+        initialisationPending: false,
         runId: response.runId,
+        acceptedInitialisations: isInitialised
+          ? state.acceptedInitialisations + 1
+          : state.acceptedInitialisations,
         workloadDigest: isInitialised
           ? response.workloadDigest
           : state.workloadDigest,
@@ -175,13 +206,14 @@ function workerReducer(state: WorkerState, action: WorkerAction): WorkerState {
           ? response.engineVersion
           : state.engineVersion,
         snapshot: response.snapshot,
-        recentEvents: isInitialised
+        recentEvents: resetsPresentation
           ? response.events.slice(-RECENT_EVENT_LIMIT)
           : mergeRecentEvents(
               state.recentEvents,
               response.events,
               response.runId,
             ),
+        projectionHistory,
         summary: response.summary,
         error: null,
         announcement: lifecycleAnnouncement(response.snapshot),
@@ -191,6 +223,7 @@ function workerReducer(state: WorkerState, action: WorkerAction): WorkerState {
       return {
         ...state,
         connection: action.connection,
+        initialisationPending: false,
         error: action.message,
         announcement: action.message,
       };
@@ -239,6 +272,7 @@ export function useSimulationWorker(
   const generationRef = useRef(0);
   const autoplayRef = useRef(false);
   const advanceInFlightRef = useRef(false);
+  const replacementFallbackRunIdRef = useRef<string | null>(null);
   const pendingCommandsRef = useRef(new Map<string, PendingCommand>());
 
   useEffect(() => {
@@ -250,25 +284,38 @@ export function useSimulationWorker(
     return `web-${generationRef.current}-${commandSequenceRef.current}`;
   }, []);
 
-  const postCommand = useCallback((command: SimulationWorkerCommand): void => {
-    const worker = workerRef.current;
-    if (worker === null) {
-      return;
-    }
-    pendingCommandsRef.current.set(command.commandId, { command });
-    try {
-      worker.postMessage(command);
-    } catch {
-      pendingCommandsRef.current.delete(command.commandId);
-      autoplayRef.current = false;
-      advanceInFlightRef.current = false;
-      dispatch({
-        type: "SAFE_ERROR",
-        connection: "failed",
-        message: "The simulation command could not be sent to the worker.",
+  const postCommand = useCallback(
+    (
+      command: SimulationWorkerCommand,
+      previousRunId: string | null = null,
+    ): void => {
+      const worker = workerRef.current;
+      if (worker === null) {
+        return;
+      }
+      pendingCommandsRef.current.set(command.commandId, {
+        command,
+        previousRunId,
       });
-    }
-  }, []);
+      try {
+        worker.postMessage(command);
+      } catch {
+        pendingCommandsRef.current.delete(command.commandId);
+        autoplayRef.current = false;
+        advanceInFlightRef.current = false;
+        if (command.type === "INITIALISE") {
+          activeRunIdRef.current = previousRunId;
+          replacementFallbackRunIdRef.current = null;
+        }
+        dispatch({
+          type: "SAFE_ERROR",
+          connection: "failed",
+          message: "The simulation command could not be sent to the worker.",
+        });
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     generationRef.current += 1;
@@ -278,6 +325,7 @@ export function useSimulationWorker(
     autoplayRef.current = false;
     advanceInFlightRef.current = false;
     activeRunIdRef.current = null;
+    replacementFallbackRunIdRef.current = null;
     pendingCommands.clear();
 
     let worker: WorkerPort;
@@ -326,6 +374,10 @@ export function useSimulationWorker(
         if (pending.command.type === "ADVANCE") {
           advanceInFlightRef.current = false;
         }
+        if (pending.command.type === "INITIALISE") {
+          activeRunIdRef.current = pending.previousRunId;
+          replacementFallbackRunIdRef.current = null;
+        }
         autoplayRef.current = false;
         dispatch({
           type: "SAFE_ERROR",
@@ -343,18 +395,26 @@ export function useSimulationWorker(
         response.type === "ENGINE_ERROR"
       ) {
         autoplayRef.current = false;
+        const rejectedReplacement = pending.command.type === "INITIALISE";
+        if (rejectedReplacement) {
+          activeRunIdRef.current = pending.previousRunId;
+          replacementFallbackRunIdRef.current = null;
+        }
         dispatch({
           type: "SAFE_ERROR",
           connection: "ready",
           message:
-            response.type === "PROTOCOL_ERROR"
-              ? `Worker command rejected: ${response.message}`
-              : `Simulation could not continue: ${response.message}`,
+            rejectedReplacement && pending.previousRunId !== null
+              ? `The replacement scenario was rejected. The previous valid run remains active. ${response.message}`
+              : response.type === "PROTOCOL_ERROR"
+                ? `Worker command rejected: ${response.message}`
+                : `Simulation could not continue: ${response.message}`,
         });
         return;
       }
       if (response.type === "INITIALISED") {
         activeRunIdRef.current = response.runId;
+        replacementFallbackRunIdRef.current = null;
       }
       if (response.type === "DISPOSED") {
         activeRunIdRef.current = null;
@@ -392,6 +452,7 @@ export function useSimulationWorker(
       autoplayRef.current = false;
       advanceInFlightRef.current = false;
       pendingCommands.clear();
+      replacementFallbackRunIdRef.current = null;
       dispatch({
         type: "SAFE_ERROR",
         connection: "failed",
@@ -405,6 +466,7 @@ export function useSimulationWorker(
       autoplayRef.current = false;
       advanceInFlightRef.current = false;
       pendingCommands.clear();
+      replacementFallbackRunIdRef.current = null;
       worker.onmessage = null;
       worker.onerror = null;
       worker.terminate();
@@ -487,17 +549,24 @@ export function useSimulationWorker(
     initialise(scenario): void {
       autoplayRef.current = false;
       advanceInFlightRef.current = false;
+      const previousRunId =
+        activeRunIdRef.current ?? replacementFallbackRunIdRef.current;
+      replacementFallbackRunIdRef.current = previousRunId;
       activeRunIdRef.current = null;
       pendingCommandsRef.current.clear();
       const commandId = nextCommandId();
-      postCommand({
-        protocolVersion: WORKER_PROTOCOL_VERSION,
-        commandId,
-        type: "INITIALISE",
-        payload: {
-          scenario: structuredClone(scenario),
+      dispatch({ type: "INITIALISING" });
+      postCommand(
+        {
+          protocolVersion: WORKER_PROTOCOL_VERSION,
+          commandId,
+          type: "INITIALISE",
+          payload: {
+            scenario: structuredClone(scenario),
+          },
         },
-      });
+        previousRunId,
+      );
     },
     start(): void {
       autoplayRef.current = true;

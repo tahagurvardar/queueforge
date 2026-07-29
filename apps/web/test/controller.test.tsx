@@ -259,6 +259,50 @@ describe("simulation worker controller", () => {
     expect(worker.terminated).toBe(true);
   });
 
+  it("restores the previous valid run after a replacement is rejected", () => {
+    const worker = new ControlledWorker();
+    const engine = createEngine();
+    const { result } = renderHook(() => useSimulationWorker(() => worker));
+
+    act(() => {
+      result.current.initialise(engine.config);
+    });
+    const initialisation = latestCommand(worker, "INITIALISE");
+    act(() => {
+      worker.emit(
+        projection("INITIALISED", engine, {
+          commandId: initialisation.commandId,
+        }),
+      );
+      result.current.initialise({
+        ...structuredClone(engine.config),
+        name: "Rejected replacement",
+      });
+    });
+    const replacement = latestCommand(worker, "INITIALISE");
+    expect(result.current.initialisationPending).toBe(true);
+
+    act(() => {
+      worker.emit({
+        protocolVersion: WORKER_PROTOCOL_VERSION,
+        type: "ENGINE_ERROR",
+        commandId: replacement.commandId,
+        runId: engine.runId,
+        code: "INVALID_CONFIGURATION",
+        message: "Replacement validation failed.",
+      });
+    });
+    expect(result.current.initialisationPending).toBe(false);
+    expect(result.current.error).toContain(
+      "The previous valid run remains active.",
+    );
+
+    act(() => {
+      result.current.start();
+    });
+    expect(latestCommand(worker, "START").runId).toBe(engine.runId);
+  });
+
   it("speed selection changes only the bounded ADVANCE request", () => {
     const worker = new ControlledWorker();
     const factory = (): ControlledWorker => worker;
@@ -470,5 +514,87 @@ describe("simulation worker controller", () => {
     expect(workers[1]?.terminated).toBe(false);
     unmount();
     expect(workers[1]?.terminated).toBe(true);
+  });
+
+  it("clears bounded events and projection history on reset and reinitialisation", () => {
+    const worker = new ControlledWorker();
+    const engine = createEngine();
+    const { result } = renderHook(() => useSimulationWorker(() => worker));
+
+    act(() => {
+      result.current.initialise(engine.config);
+    });
+    const initialise = latestCommand(worker, "INITIALISE");
+    act(() => {
+      worker.emit(
+        projection("INITIALISED", engine, {
+          commandId: initialise.commandId,
+        }),
+      );
+      engine.start();
+      engine.advance(2);
+      result.current.start();
+    });
+    const start = latestCommand(worker, "START");
+    act(() => {
+      worker.emit(
+        projection("COMMAND_ACCEPTED", engine, {
+          action: "START",
+          commandId: start.commandId,
+        }),
+      );
+    });
+    expect(result.current.projectionHistory.length).toBeGreaterThan(1);
+
+    act(() => {
+      result.current.pause();
+    });
+    const pause = latestCommand(worker, "PAUSE");
+    engine.pause();
+    act(() => {
+      worker.emit(
+        projection("COMMAND_ACCEPTED", engine, {
+          action: "PAUSE",
+          commandId: pause.commandId,
+        }),
+      );
+      result.current.reset();
+    });
+    const reset = latestCommand(worker, "RESET");
+    engine.reset();
+    act(() => {
+      worker.emit({
+        protocolVersion: WORKER_PROTOCOL_VERSION,
+        type: "RESET_COMPLETED",
+        commandId: reset.commandId,
+        runId: engine.runId,
+        snapshot: engine.getSnapshot(),
+        events: engine.getEvents(),
+        hasMoreEvents: false,
+        summary: null,
+      });
+    });
+    expect(result.current.projectionHistory).toHaveLength(1);
+    expect(result.current.projectionHistory[0]?.simulatedAt).toBe(0);
+
+    act(() => {
+      result.current.initialise(engine.config);
+    });
+    const replacement = latestCommand(worker, "INITIALISE");
+    const replacementEngine = createEngine();
+    act(() => {
+      worker.emit(
+        projection("INITIALISED", replacementEngine, {
+          commandId: replacement.commandId,
+        }),
+      );
+    });
+    expect(result.current.projectionHistory).toHaveLength(1);
+    expect(
+      result.current.recentEvents.every(
+        (event) => event.runId === replacementEngine.runId,
+      ),
+    ).toBe(true);
+    expect(result.current.acceptedInitialisations).toBe(2);
   });
 });

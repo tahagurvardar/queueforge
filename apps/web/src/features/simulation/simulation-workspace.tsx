@@ -1,154 +1,134 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import type { ResourceType, SimulationSummary } from "@queueforge/sim-core";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  DEFAULT_SCENARIO,
+  validateScenario,
+  type ScenarioConfig,
+} from "@queueforge/sim-core";
 
 import { Button, Panel, StatusBadge } from "@/components/ui";
 
-import { PLAYBACK_SETTINGS, type PlaybackSpeed } from "./playback";
-import { getPreset, SIMULATION_PRESETS, type PresetId } from "./presets";
+import { ActiveConfigurationSummary } from "./active-configuration-summary";
 import {
-  describeEvent,
-  formatSimulatedTime,
-  projectCustomerProgress,
-  projectStages,
-} from "./selectors";
+  ScenarioBuilder,
+  type ScenarioSource,
+} from "./builder/scenario-builder";
+import {
+  scenarioToDraft,
+  validateScenarioDraft,
+  type ScenarioDraft,
+} from "./builder/scenario-draft";
+import { QueueHistoryChart } from "./charts/queue-history-chart";
+import { TerminalSummary } from "./metrics/terminal-summary";
+import { PLAYBACK_SETTINGS, type PlaybackSpeed } from "./playback";
+import { CustomerFlow } from "./pipeline/customer-flow";
+import { PipelineOverview } from "./pipeline/pipeline-overview";
+import { getPreset, type PresetId } from "./presets";
+import { maximumObservedQueues } from "./projection-history";
+import { formatSimulatedTime, projectCustomerProgress } from "./selectors";
+import { EventTimeline } from "./timeline/event-timeline";
 import { useSimulationWorker } from "./use-simulation-worker";
 
-function formatStrategy(strategy: string): string {
-  return strategy === "SEPT_AGING" ? "SEPT with ageing" : "FIFO";
+interface ActiveSubmission {
+  readonly config: ScenarioConfig;
+  readonly source: ScenarioSource;
+  readonly presetId: PresetId | null;
 }
 
-function formatMetric(milliseconds: number): string {
-  if (milliseconds === 0) {
-    return "0s";
-  }
-  const minutes = milliseconds / 60_000;
-  return minutes < 1
-    ? `${Math.round(milliseconds / 1_000)}s`
-    : `${minutes.toFixed(1)}m`;
+function cloneSubmission(submission: ActiveSubmission): ActiveSubmission {
+  return {
+    ...submission,
+    config: validateScenario(submission.config, "public"),
+  };
 }
 
-function formatUtilisation(
-  summary: SimulationSummary,
-  resourceType: ResourceType,
-): string {
-  return `${(summary.metrics.utilisation[resourceType] * 100).toFixed(1)}%`;
-}
-
-function SummaryPanel({
-  summary,
-}: {
-  readonly summary: SimulationSummary;
-}): ReactNode {
-  return (
-    <Panel
-      className="summary-panel"
-      eyebrow={
-        summary.isComplete
-          ? "Final deterministic output"
-          : "Partial deterministic output"
-      }
-      title={summary.isComplete ? "Completion summary" : "Stopped run summary"}
-    >
-      <div className="metric-grid">
-        <div>
-          <span>Completed</span>
-          <strong>{summary.metrics.completedCustomers}</strong>
-        </div>
-        <div>
-          <span>Abandoned</span>
-          <strong>{summary.metrics.abandonedCustomers}</strong>
-        </div>
-        <div>
-          <span>Throughput</span>
-          <strong>{summary.metrics.throughputPerHour.toFixed(1)}/hr</strong>
-        </div>
-        <div>
-          <span>Termination</span>
-          <strong>{summary.terminationReason?.toLowerCase()}</strong>
-        </div>
-      </div>
-      <div className="summary-grid">
-        <dl>
-          <div>
-            <dt>Mean order wait</dt>
-            <dd>{formatMetric(summary.metrics.orderWait.meanMs)}</dd>
-          </div>
-          <div>
-            <dt>Mean kitchen wait</dt>
-            <dd>{formatMetric(summary.metrics.kitchenWait.meanMs)}</dd>
-          </div>
-          <div>
-            <dt>Mean pickup wait</dt>
-            <dd>{formatMetric(summary.metrics.pickupWait.meanMs)}</dd>
-          </div>
-        </dl>
-        <dl>
-          <div>
-            <dt>Ordering utilisation</dt>
-            <dd>{formatUtilisation(summary, "ORDER_STATION")}</dd>
-          </div>
-          <div>
-            <dt>Kitchen utilisation</dt>
-            <dd>{formatUtilisation(summary, "KITCHEN_WORKER")}</dd>
-          </div>
-          <div>
-            <dt>Pickup utilisation</dt>
-            <dd>{formatUtilisation(summary, "PICKUP_STATION")}</dd>
-          </div>
-        </dl>
-      </div>
-      <dl className="digest-list">
-        <div>
-          <dt>Operational-event digest</dt>
-          <dd data-testid="operational-digest">
-            {summary.operationalEventDigest}
-          </dd>
-        </div>
-        <div>
-          <dt>Final-state digest</dt>
-          <dd data-testid="final-state-digest">{summary.finalStateDigest}</dd>
-        </div>
-      </dl>
-    </Panel>
-  );
+function configurationsMatch(
+  left: ScenarioConfig,
+  right: ScenarioConfig,
+): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 export function SimulationWorkspace(): ReactNode {
   const controller = useSimulationWorker();
+  const [source, setSource] = useState<ScenarioSource>("preset");
   const [selectedPresetId, setSelectedPresetId] =
     useState<PresetId>("steady-lunch");
-  const [activePresetId, setActivePresetId] = useState<PresetId | null>(null);
+  const [customDraft, setCustomDraft] = useState<ScenarioDraft>(() =>
+    scenarioToDraft(DEFAULT_SCENARIO),
+  );
+  const [activeSubmission, setActiveSubmission] =
+    useState<ActiveSubmission | null>(null);
+  const [workspaceAnnouncement, setWorkspaceAnnouncement] = useState("");
+  const pendingSubmissionRef = useRef<ActiveSubmission | null>(null);
   const selectedPreset = getPreset(selectedPresetId);
-  const activePreset =
-    activePresetId === null ? null : getPreset(activePresetId);
   const snapshot = controller.snapshot;
   const status = snapshot?.status ?? "NOT_INITIALISED";
-  const hasPendingPreset =
-    activePresetId !== null && activePresetId !== selectedPresetId;
-  const stages = snapshot === null ? [] : projectStages(snapshot);
   const progress =
     snapshot === null
       ? { completed: 0, abandoned: 0, total: 0 }
       : projectCustomerProgress(snapshot);
+  const maximumQueues = maximumObservedQueues(controller.projectionHistory);
 
-  const initialise = (): void => {
-    controller.initialise(selectedPreset.config);
-    setActivePresetId(selectedPresetId);
+  useEffect(() => {
+    if (controller.runId === null || pendingSubmissionRef.current === null) {
+      return;
+    }
+    const accepted = cloneSubmission(pendingSubmissionRef.current);
+    pendingSubmissionRef.current = null;
+    setActiveSubmission(accepted);
+    setWorkspaceAnnouncement(
+      `Active scenario ${accepted.config.name} initialised in the Worker.`,
+    );
+  }, [controller.acceptedInitialisations, controller.runId]);
+
+  useEffect(() => {
+    if (controller.error !== null) {
+      pendingSubmissionRef.current = null;
+    }
+  }, [controller.error]);
+
+  const initialise = (
+    scenario: ScenarioConfig,
+    selectedSource: ScenarioSource,
+    presetId: PresetId | null,
+  ): void => {
+    const submitted = validateScenario(scenario, "public");
+    pendingSubmissionRef.current = {
+      config: submitted,
+      source: selectedSource,
+      presetId,
+    };
+    setWorkspaceAnnouncement(
+      `Replacing the active run with ${submitted.name}. Playback stopped while the Worker validates it.`,
+    );
+    controller.initialise(submitted);
   };
 
+  const customValidation = useMemo(
+    () => validateScenarioDraft(customDraft),
+    [customDraft],
+  );
+  const selectedScenario =
+    source === "preset" ? selectedPreset.config : customValidation.scenario;
+  const draftDiffersFromActive =
+    activeSubmission !== null &&
+    (selectedScenario === null ||
+      activeSubmission.source !== source ||
+      !configurationsMatch(activeSubmission.config, selectedScenario));
+
   const canUseWorker = controller.connection === "ready";
-  const canStart = status === "READY";
-  const canPause = status === "RUNNING";
-  const canResume = status === "PAUSED";
-  const canStep = status === "PAUSED";
-  const canStop = status === "RUNNING" || status === "PAUSED";
-  const canReset =
-    snapshot !== null &&
-    status !== "RUNNING" &&
-    controller.connection === "ready";
+  const canControlRun =
+    controller.connection === "ready" && !controller.initialisationPending;
+  const canStart = canControlRun && status === "READY";
+  const canPause = canControlRun && status === "RUNNING";
+  const canResume = canControlRun && status === "PAUSED";
+  const canStep = canControlRun && status === "PAUSED";
+  const canStop =
+    canControlRun && (status === "RUNNING" || status === "PAUSED");
+  const canReset = snapshot !== null && status !== "RUNNING" && canControlRun;
 
   return (
     <>
@@ -164,16 +144,18 @@ export function SimulationWorkspace(): ReactNode {
         </div>
       </header>
 
-      <div className="container workspace-shell">
+      <main className="container workspace-shell">
         <section className="workspace-intro">
           <div>
-            <p className="eyebrow">Preset laboratory · Phase 2A</p>
-            <h1>Watch the service pipeline change event by event.</h1>
+            <p className="eyebrow">
+              Interactive operations laboratory · Phase 2
+            </p>
+            <h1>Build a scenario. Inspect every bounded projection.</h1>
           </div>
           <p>
-            Choose a synthetic preset, initialise it in the dedicated worker,
-            then control presentation cadence without changing simulated time or
-            decisions.
+            Configure a synthetic takeaway workflow, explicitly initialise it in
+            the dedicated Worker, and observe deterministic operations without
+            moving simulation authority into React.
           </p>
         </section>
 
@@ -183,94 +165,44 @@ export function SimulationWorkspace(): ReactNode {
           className="sr-status"
           role="status"
         >
-          {controller.announcement}
+          {workspaceAnnouncement || controller.announcement}
         </div>
 
         {controller.error === null ? null : (
           <div className="error-message" role="alert">
             <div>
-              <strong>Simulation unavailable</strong>
+              <strong>
+                {controller.connection === "ready"
+                  ? "Simulation command rejected"
+                  : "Simulation unavailable"}
+              </strong>
               <p>{controller.error}</p>
             </div>
-            <Button onClick={controller.retryWorker}>Recreate worker</Button>
+            {controller.connection === "ready" ? null : (
+              <Button onClick={controller.retryWorker}>Recreate worker</Button>
+            )}
           </div>
         )}
 
-        <div className="workspace-grid">
-          <aside className="workspace-sidebar">
-            <Panel eyebrow="1 · Scenario" title="Choose a preset">
-              <fieldset className="preset-list">
-                <legend className="visually-hidden">Synthetic presets</legend>
-                {SIMULATION_PRESETS.map((preset) => (
-                  <label
-                    className={
-                      selectedPresetId === preset.id
-                        ? "preset-option preset-option--selected"
-                        : "preset-option"
-                    }
-                    key={preset.id}
-                  >
-                    <input
-                      checked={selectedPresetId === preset.id}
-                      name="preset"
-                      onChange={() => {
-                        setSelectedPresetId(preset.id);
-                      }}
-                      type="radio"
-                      value={preset.id}
-                    />
-                    <span>
-                      <strong>{preset.name}</strong>
-                      <small>{preset.description}</small>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+        <div className="phase-two-layout">
+          <ScenarioBuilder
+            canUseWorker={canUseWorker}
+            customDraft={customDraft}
+            draftDiffersFromActive={draftDiffersFromActive}
+            hasActiveRun={activeSubmission !== null}
+            onDraftChange={setCustomDraft}
+            onInitialise={initialise}
+            onPresetChange={setSelectedPresetId}
+            onSourceChange={setSource}
+            selectedPresetId={selectedPresetId}
+            source={source}
+          />
 
-              <dl className="preset-meta">
-                <div>
-                  <dt>Seed</dt>
-                  <dd>{selectedPreset.config.seed}</dd>
-                </div>
-                <div>
-                  <dt>Strategy</dt>
-                  <dd>
-                    {formatStrategy(selectedPreset.config.kitchenStrategy)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Arrival rate</dt>
-                  <dd>{selectedPreset.config.arrival.ratePerHour}/hr</dd>
-                </div>
-                <div>
-                  <dt>Resources</dt>
-                  <dd>
-                    {selectedPreset.config.resources.orderStations} order ·{" "}
-                    {selectedPreset.config.resources.kitchenWorkers} kitchen ·{" "}
-                    {selectedPreset.config.resources.pickupStations} pickup
-                  </dd>
-                </div>
-              </dl>
-
-              {hasPendingPreset ? (
-                <p className="inline-notice">
-                  The current run still uses {activePreset?.name}. Select
-                  Initialise to explicitly replace it.
-                </p>
-              ) : null}
-
-              <Button
-                disabled={!canUseWorker}
-                onClick={initialise}
-                variant="primary"
-              >
-                {snapshot === null
-                  ? "Initialise preset"
-                  : "Reinitialise selected preset"}
-              </Button>
-            </Panel>
-
-            <Panel eyebrow="2 · Playback" title="Control the run">
+          <section
+            className="run-column"
+            aria-label="Active simulation controls"
+          >
+            <Panel eyebrow="2 · Lifecycle" title="Control the active run">
               <div className="control-grid">
                 <Button disabled={!canStart} onClick={controller.start}>
                   Start
@@ -310,14 +242,13 @@ export function SimulationWorkspace(): ReactNode {
                   ))}
                 </select>
                 <small>
-                  Changes request cadence only—not simulation semantics.
+                  Presentation cadence only; simulated time and decisions remain
+                  unchanged.
                 </small>
               </label>
             </Panel>
-          </aside>
 
-          <div className="workspace-main">
-            <Panel eyebrow="Run identity" title="Authoritative worker state">
+            <Panel eyebrow="Run identity" title="Authoritative Worker state">
               <dl className="identity-grid">
                 <div>
                   <dt>Run ID</dt>
@@ -341,142 +272,114 @@ export function SimulationWorkspace(): ReactNode {
                 <div>
                   <dt>Strategy</dt>
                   <dd>
-                    {activePreset === null
+                    {activeSubmission === null
                       ? "—"
-                      : formatStrategy(activePreset.config.kitchenStrategy)}
+                      : activeSubmission.config.kitchenStrategy === "SEPT_AGING"
+                        ? "SEPT with ageing"
+                        : "FIFO"}
                   </dd>
                 </div>
               </dl>
             </Panel>
+          </section>
+        </div>
 
-            <Panel eyebrow="Live projection" title="Service pipeline">
-              {snapshot === null ? (
-                <p className="empty-state">
-                  Initialise a preset to see queues and resources.
-                </p>
-              ) : (
-                <div className="pipeline">
-                  {stages.map((stage, index) => (
-                    <article className="stage-card" key={stage.id}>
-                      <header>
-                        <span>{index + 1}</span>
-                        <h3>{stage.label}</h3>
-                      </header>
-                      <div className="stage-card__metrics">
-                        <div>
-                          <small>Queue</small>
-                          <strong data-testid={`${stage.id}-queue`}>
-                            {stage.queueCount}
-                          </strong>
-                        </div>
-                        <div>
-                          <small>Busy</small>
-                          <strong>{stage.busyCount}</strong>
-                        </div>
-                        <div>
-                          <small>Available</small>
-                          <strong>{stage.idleCount}</strong>
-                        </div>
-                      </div>
-                      <ul className="resource-list">
-                        {stage.assignments.map((assignment) => (
-                          <li key={assignment.resourceId}>
-                            <span>{assignment.resourceId}</span>
-                            <small>
-                              {assignment.state === "IDLE"
-                                ? "available"
-                                : `serving ${assignment.entityId ?? "entity"}`}
-                            </small>
-                          </li>
-                        ))}
-                      </ul>
-                    </article>
-                  ))}
+        <div className="workspace-main">
+          <ActiveConfigurationSummary
+            config={activeSubmission?.config ?? null}
+            presetName={
+              activeSubmission?.presetId === null || activeSubmission === null
+                ? null
+                : getPreset(activeSubmission.presetId).name
+            }
+            source={activeSubmission?.source ?? null}
+          />
+
+          <PipelineOverview snapshot={snapshot} />
+
+          <div className="lower-grid lower-grid--balanced">
+            <Panel eyebrow="Safe live projection" title="Run counters">
+              <dl className="progress-grid">
+                <div>
+                  <dt>Simulated time</dt>
+                  <dd data-testid="simulated-time">
+                    {formatSimulatedTime(snapshot?.simulatedAt ?? 0)}
+                  </dd>
                 </div>
-              )}
+                <div>
+                  <dt>Processed events</dt>
+                  <dd data-testid="processed-events">
+                    {snapshot?.processedScheduledEvents ?? 0}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Pending events</dt>
+                  <dd>{snapshot?.pendingScheduledEvents ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Completed</dt>
+                  <dd>{progress.completed}</dd>
+                </div>
+                <div>
+                  <dt>Abandoned</dt>
+                  <dd>{progress.abandoned}</dd>
+                </div>
+                <div>
+                  <dt>Workload customers</dt>
+                  <dd>{progress.total}</dd>
+                </div>
+              </dl>
+              <label className="progress-label">
+                <span>Terminal customer progress</span>
+                <progress
+                  max={Math.max(progress.total, 1)}
+                  value={progress.completed + progress.abandoned}
+                />
+              </label>
+              <dl className="maximum-queues">
+                <div>
+                  <dt>Max ordering queue</dt>
+                  <dd>{maximumQueues.ordering}</dd>
+                </div>
+                <div>
+                  <dt>Max kitchen queue</dt>
+                  <dd>{maximumQueues.kitchen}</dd>
+                </div>
+                <div>
+                  <dt>Max pickup queue</dt>
+                  <dd>{maximumQueues.pickup}</dd>
+                </div>
+              </dl>
+              <small className="projection-disclaimer">
+                Maximum queues are derived only from bounded accepted UI
+                history.
+              </small>
             </Panel>
 
-            <div className="lower-grid">
-              <Panel eyebrow="Current progress" title="Run counters">
-                <dl className="progress-grid">
-                  <div>
-                    <dt>Simulated time</dt>
-                    <dd data-testid="simulated-time">
-                      {formatSimulatedTime(snapshot?.simulatedAt ?? 0)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Processed events</dt>
-                    <dd data-testid="processed-events">
-                      {snapshot?.processedScheduledEvents ?? 0}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Pending events</dt>
-                    <dd>{snapshot?.pendingScheduledEvents ?? 0}</dd>
-                  </div>
-                  <div>
-                    <dt>Completed</dt>
-                    <dd>{progress.completed}</dd>
-                  </div>
-                  <div>
-                    <dt>Abandoned</dt>
-                    <dd>{progress.abandoned}</dd>
-                  </div>
-                  <div>
-                    <dt>Known customers</dt>
-                    <dd>{progress.total}</dd>
-                  </div>
-                </dl>
-                <label className="progress-label">
-                  <span>Terminal customer progress</span>
-                  <progress
-                    max={Math.max(progress.total, 1)}
-                    value={progress.completed + progress.abandoned}
-                  />
-                </label>
-              </Panel>
-
-              <Panel eyebrow="Incremental delivery" title="Recent events">
-                {controller.recentEvents.length === 0 ? (
-                  <p className="empty-state">No domain events delivered yet.</p>
-                ) : (
-                  <ol className="event-list">
-                    {[...controller.recentEvents].reverse().map((event) => {
-                      const description = describeEvent(event);
-                      return (
-                        <li key={event.eventId}>
-                          <span className="event-list__sequence">
-                            #{event.sequence}
-                          </span>
-                          <span>
-                            <strong>{description.label}</strong>
-                            <small>
-                              {formatSimulatedTime(event.simulatedAt)}
-                              {description.entityId === null
-                                ? ""
-                                : ` · ${description.entityId}`}
-                            </small>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </Panel>
-            </div>
-
-            {controller.summary === null ? null : (
-              <SummaryPanel summary={controller.summary} />
-            )}
+            <CustomerFlow snapshot={snapshot} />
           </div>
+
+          <Panel
+            eyebrow="Bounded presentation history"
+            title="Queue-history visualisation"
+          >
+            <QueueHistoryChart history={controller.projectionHistory} />
+          </Panel>
+
+          <EventTimeline events={controller.recentEvents} />
+
+          {controller.summary === null ? null : (
+            <TerminalSummary summary={controller.summary} />
+          )}
         </div>
 
         <footer className="workspace-footer">
-          Synthetic and non-predictive. Browser timers control presentation
-          cadence only; the dedicated worker owns simulation truth.
+          QueueForge uses synthetic assumptions for engineering education. It
+          does not predict restaurant performance. Phase 2 includes no
+          persistence, saved runs, replay, comparison execution, export,
+          accounts, database, or deployment.
         </footer>
-      </div>
+      </main>
     </>
   );
 }

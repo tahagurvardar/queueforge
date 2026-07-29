@@ -63,7 +63,7 @@ describe("web routes and workspace", () => {
     RuntimeWorker.latest = null;
   });
 
-  it("renders the landing route and Phase 2A boundary", () => {
+  it("renders the landing route and synthetic-data boundary", () => {
     render(<HomePage />);
 
     expect(
@@ -81,7 +81,7 @@ describe("web routes and workspace", () => {
     expect(screen.getByText("Steady Lunch")).toBeTruthy();
     expect(screen.getByText(/queueforge-phase-2a-steady-lunch/)).toBeTruthy();
     const initialise = screen.getByRole("button", {
-      name: "Initialise preset",
+      name: "Initialise selected preset",
     });
     await waitFor(() => {
       expect((initialise as HTMLButtonElement).disabled).toBe(false);
@@ -148,11 +148,77 @@ describe("web routes and workspace", () => {
       expect(
         (
           screen.getByRole("button", {
-            name: "Initialise preset",
+            name: "Initialise selected preset",
           }) as HTMLButtonElement
         ).disabled,
       ).toBe(false);
     });
     expect(failedWorker?.terminated).toBe(true);
+  });
+
+  it("validates custom drafts and keeps active configuration isolated from edits", async () => {
+    render(<SimulationPage />);
+    const customSource = screen.getByRole("button", {
+      name: "Use custom scenario",
+    });
+    fireEvent.click(customSource);
+
+    expect(screen.getByRole("group", { name: "Identity" })).toBeTruthy();
+    expect(
+      screen.queryByLabelText("Maximum wait before ageing protection"),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /SEPT with ageing/i }));
+    expect(
+      screen.getByLabelText(/Maximum wait before ageing protection/i),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText("Advanced service assumptions"));
+    expect(screen.getByLabelText(/Pickup minimum/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/Simple share/i), {
+      target: { value: "30" },
+    });
+    const initialise = screen.getByRole("button", {
+      name: "Initialise custom scenario",
+    });
+    await waitFor(() => {
+      expect((initialise as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(initialise);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "must total exactly 100%",
+    );
+    expect(screen.getByTestId("workload-digest").textContent).toBe("—");
+
+    fireEvent.change(screen.getByLabelText(/Simple share/i), {
+      target: { value: "40" },
+    });
+    fireEvent.change(screen.getByLabelText("Scenario name"), {
+      target: { value: "Component custom run" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Initialise custom scenario" }),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("active-scenario-name").textContent).toBe(
+        "Component custom run",
+      );
+    });
+    expect(screen.getByTestId("active-source").textContent).toBe("Custom");
+
+    fireEvent.change(screen.getByLabelText("Scenario name"), {
+      target: { value: "Edited draft only" },
+    });
+    expect(screen.getByTestId("active-scenario-name").textContent).toBe(
+      "Component custom run",
+    );
+    expect(
+      screen.getByText(/differs from the active Worker run/i),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use preset" }));
+    expect(screen.getByTestId("active-source").textContent).toBe("Custom");
+    expect(
+      screen.getByRole("button", { name: "Reinitialise selected preset" }),
+    ).toBeTruthy();
   });
 });

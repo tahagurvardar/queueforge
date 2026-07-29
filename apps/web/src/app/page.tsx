@@ -104,15 +104,15 @@ export default function HomePage(): ReactNode {
       <section className="section">
         <div className="container boundary-callout">
           <div>
-            <p className="eyebrow">Phase 2A boundary</p>
-            <h2>A preset simulation workspace—not a forecasting product.</h2>
+            <p className="eyebrow">Phase 2 boundary</p>
+            <h2>An interactive simulation laboratory—not a forecast.</h2>
           </div>
           <p>
-            QueueForge currently provides three immutable synthetic scenarios,
-            lifecycle controls, live pipeline snapshots, recent events, and a
-            basic completion summary. It does not save runs, accept custom
-            scenarios, compare strategies in the interface, or predict real
-            restaurant performance.
+            QueueForge provides three immutable presets, a bounded custom
+            scenario builder, lifecycle controls, detailed live projections,
+            queue history, filtered events, and authoritative terminal metrics.
+            It does not save runs, replay simulations, compare strategies in the
+            interface, export data, or predict real restaurant performance.
           </p>
           <p className="disclaimer">
             All data is synthetic. Results are educational model outputs, not

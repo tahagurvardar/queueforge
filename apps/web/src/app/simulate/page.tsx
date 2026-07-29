@@ -8,9 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function SimulationPage(): ReactNode {
-  return (
-    <main>
-      <SimulationWorkspace />
-    </main>
-  );
+  return <SimulationWorkspace />;
 }

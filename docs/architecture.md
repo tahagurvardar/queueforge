@@ -80,4 +80,4 @@ Bounded and stopped summaries set `isComplete` to `false`. Busy resources are cl
 
 ## Browser adapter seam
 
-The Phase 2A Web Worker owns one simulation instance and translates validated protocol commands to this narrow API. It rejects stale run IDs and version mismatches outside the core. No changes to scheduling or simulated-time semantics were required. See [Web Worker architecture](./web-worker-architecture.md) for the browser boundary.
+The Phase 2 Web Worker owns one simulation instance and translates validated protocol commands to this narrow API. It rejects stale run IDs and version mismatches outside the core. React owns only editable drafts, source selection, bounded presentation history, event filtering, layout, and playback presentation settings. No changes to scheduling, engine version, or simulated-time semantics were required. See [Web Worker architecture](./web-worker-architecture.md) for the browser boundary.
