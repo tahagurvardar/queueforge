@@ -7,6 +7,19 @@ export const metadata: Metadata = {
   title: "Simulation workspace",
 };
 
-export default function SimulationPage(): ReactNode {
-  return <SimulationWorkspace />;
+export default async function SimulationPage({
+  searchParams,
+}: {
+  readonly searchParams?: Promise<{
+    readonly scenario?: string;
+    readonly replay?: string;
+  }>;
+}): Promise<ReactNode> {
+  const query = (await searchParams) ?? {};
+  return (
+    <SimulationWorkspace
+      replayId={query.replay ?? null}
+      scenarioId={query.scenario ?? null}
+    />
+  );
 }

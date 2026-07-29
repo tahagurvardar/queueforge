@@ -51,3 +51,11 @@ A stage is only labelled a `bottleneckCandidate` when it has the highest mean st
 QueueForge does not model food safety, inventory, equipment dependencies, preparation stages, worker skills, walking paths, payments, refunds, post-order abandonment, delivery, or measured restaurant demand.
 
 Results compare behavior inside this synthetic model. They do not establish an overall best strategy, predict a real restaurant, or recommend real staffing.
+
+## Comparison interpretation
+
+The comparison interface controls workload variation by generating one immutable workload from the submitted scenario and passing it to both strategies. A matching workload digest is the visible fairness proof. Reported deltas are `SEPT-with-ageing minus FIFO` for that synthetic workload only.
+
+No composite score or winner label is calculated. Lower wait on one metric can coexist with different fairness, abandonment, throughput, or complexity-group behavior. Saved comparisons retain both raw authoritative summaries so later exports do not depend on rounded display values.
+
+Deterministic replay checks software reproducibility, not empirical validity. A `VERIFIED` replay means the current engine reproduced the saved synthetic result; it does not validate the model against a restaurant.

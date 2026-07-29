@@ -78,6 +78,12 @@ Runs terminate through:
 
 Bounded and stopped summaries set `isComplete` to `false`. Busy resources are closed at the terminal timestamp so partial utilisation remains event-auditable.
 
-## Browser adapter seam
+## Browser adapter and persistence seams
 
-The Phase 2 Web Worker owns one simulation instance and translates validated protocol commands to this narrow API. It rejects stale run IDs and version mismatches outside the core. React owns only editable drafts, source selection, bounded presentation history, event filtering, layout, and playback presentation settings. No changes to scheduling, engine version, or simulated-time semantics were required. See [Web Worker architecture](./web-worker-architecture.md) for the browser boundary.
+The simulation Web Worker owns one simulation instance and translates validated protocol commands to this narrow API. It rejects stale run IDs and version mismatches outside the core. A separate comparison Worker validates one scenario, generates one workload, and invokes the core comparison API for FIFO and SEPT-with-ageing. Neither authoritative execution path runs on the React main thread.
+
+React owns editable drafts, source selection, bounded presentation history, event filtering, layout, playback presentation settings, and explicit persistence actions. A repository interface separates React from native IndexedDB. The `queueforge` database opens only on the client and stores versioned scenario configurations and terminal summaries, never active simulations, events, workload plans, or presentation history.
+
+Replay reuses the simulation Worker rather than introducing another engine path. Eligibility requires a naturally completed record with the current engine and scenario schema. Verification uses the saved operational facts and canonical metrics while ignoring lifecycle-only pause/resume differences.
+
+No changes to scheduling, engine version, or simulated-time semantics were required. See [Web Worker architecture](./web-worker-architecture.md) for the browser boundaries.

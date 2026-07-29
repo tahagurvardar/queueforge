@@ -14,17 +14,17 @@ export function ActiveConfigurationSummary({
   config,
   source,
   presetName,
+  title = "Active Worker scenario",
+  eyebrow = "Submitted configuration",
 }: {
   readonly config: ScenarioConfig | null;
   readonly source: ScenarioSource | null;
   readonly presetName: string | null;
+  readonly title?: string;
+  readonly eyebrow?: string;
 }): ReactNode {
   return (
-    <Panel
-      className="active-config"
-      eyebrow="Submitted configuration"
-      title="Active Worker scenario"
-    >
+    <Panel className="active-config" eyebrow={eyebrow} title={title}>
       {config === null || source === null ? (
         <p className="empty-state">
           Initialise a preset or valid custom scenario to bind a configuration

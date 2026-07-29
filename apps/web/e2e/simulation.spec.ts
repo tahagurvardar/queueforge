@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test, type Page } from "@playwright/test";
 
 function collectBrowserErrors(page: Page): string[] {
@@ -14,9 +16,12 @@ function collectBrowserErrors(page: Page): string[] {
 }
 
 async function waitForTerminal(page: Page): Promise<void> {
-  await expect(page.locator(".status-badge")).toContainText("completed", {
-    timeout: 30_000,
-  });
+  await expect(page.locator(".workspace-intro .status-badge")).toContainText(
+    "completed",
+    {
+      timeout: 30_000,
+    },
+  );
 }
 
 test("preset worker simulation retains lifecycle control and deterministic completion", async ({
@@ -254,5 +259,194 @@ test("invalid custom probability total never initialises and focuses the summary
   await expect(page.getByTestId("workload-digest")).toHaveText("—");
   await expect(page.locator(".status-badge")).toContainText("not initialised");
   await expect(summary).toBeFocused();
+  expect(browserErrors).toEqual([]);
+});
+
+test("Phase 3 local library, replay, comparison, and exports survive navigation", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const browserErrors = collectBrowserErrors(page);
+
+  await page.goto("/simulate");
+  const savePreset = page.getByRole("button", {
+    name: "Save selected preset",
+  });
+  await expect(savePreset).toBeEnabled();
+  await savePreset.click();
+  await expect(page.getByRole("status")).toContainText("Selected preset saved");
+
+  await page.getByRole("link", { name: "Local library", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Saved scenarios" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Steady Lunch" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Steady Lunch" }),
+  ).toBeVisible();
+  const scenarioDownloadEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON" }).click();
+  const scenarioDownload = await scenarioDownloadEvent;
+  const scenarioDownloadPath = await scenarioDownload.path();
+  expect(scenarioDownloadPath).not.toBeNull();
+  if (scenarioDownloadPath === null) {
+    throw new Error("Scenario download path was unavailable.");
+  }
+  expect(
+    JSON.parse(await readFile(scenarioDownloadPath, "utf8")),
+  ).toMatchObject({
+    kind: "queueforge-scenario",
+    exportVersion: 1,
+  });
+
+  await page.getByRole("link", { name: "Open in simulation" }).click();
+  await expect(
+    page.getByRole("button", { name: "Use custom scenario" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Initialise it explicitly/i)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Initialise custom scenario" })
+    .click();
+  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
+  await page.getByLabel("Visual playback speed").selectOption("fast");
+  await page.getByRole("button", { name: "Start" }).click();
+  await waitForTerminal(page);
+  await page.getByRole("button", { name: "Save terminal run" }).click();
+  await expect(page.locator(".sr-status")).toContainText(
+    "Authoritative terminal run saved",
+  );
+
+  await page.getByRole("link", { name: "View saved run" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Persistence metadata" }),
+  ).toBeVisible();
+  await expect(page.getByText("VERIFIED", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Persistence metadata" }),
+  ).toBeVisible();
+
+  const jsonDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON" }).click();
+  const downloadedRunJson = await jsonDownload;
+  expect(downloadedRunJson.suggestedFilename()).toMatch(/run\.json$/);
+  const downloadedRunJsonPath = await downloadedRunJson.path();
+  if (downloadedRunJsonPath === null) {
+    throw new Error("Run JSON download path was unavailable.");
+  }
+  expect(
+    JSON.parse(await readFile(downloadedRunJsonPath, "utf8")),
+  ).toMatchObject({
+    kind: "queueforge-run",
+    exportVersion: 1,
+  });
+  const csvDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const downloadedRunCsv = await csvDownload;
+  expect(downloadedRunCsv.suggestedFilename()).toMatch(/run\.csv$/);
+  const downloadedRunCsvPath = await downloadedRunCsv.path();
+  if (downloadedRunCsvPath === null) {
+    throw new Error("Run CSV download path was unavailable.");
+  }
+  expect(await readFile(downloadedRunCsvPath, "utf8")).toContain(
+    "record_id,saved_at,scenario_name",
+  );
+
+  await page.getByRole("link", { name: "Replay and verify" }).click();
+  await expect(
+    page.getByRole("button", { name: "Initialise replay" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start" })).toBeDisabled();
+  await page.getByRole("button", { name: "Initialise replay" }).click();
+  await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
+  await page.getByLabel("Visual playback speed").selectOption("measured");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect
+    .poll(async () =>
+      Number(await page.getByTestId("processed-events").textContent()),
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Pause" }).click();
+  const replayPausedAt = Number(
+    await page.getByTestId("processed-events").textContent(),
+  );
+  await page.getByRole("button", { name: "Step one event" }).click();
+  await expect
+    .poll(async () =>
+      Number(await page.getByTestId("processed-events").textContent()),
+    )
+    .toBe(replayPausedAt + 1);
+  await page.getByLabel("Visual playback speed").selectOption("fast");
+  await page.getByRole("button", { name: "Resume" }).click();
+  await waitForTerminal(page);
+  await expect(page.getByText(/Replay verified:/i)).toBeVisible();
+
+  await page.getByRole("link", { name: "Compare" }).click();
+  const comparePreset = page.getByRole("button", {
+    name: "Compare selected preset",
+  });
+  await expect(comparePreset).toBeEnabled();
+  await comparePreset.click();
+  await expect(
+    page.getByRole("heading", { name: "FIFO and SEPT-with-ageing" }),
+  ).toBeVisible({ timeout: 30_000 });
+  const sharedDigest = await page
+    .getByTestId("comparison-workload-digest")
+    .textContent();
+  expect(sharedDigest).toMatch(/^qf-[0-9a-f]{16}$/);
+  await expect(
+    page.getByRole("columnheader", {
+      name: "Difference (SEPT − FIFO)",
+    }),
+  ).toBeVisible();
+  for (const viewport of [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1_024 },
+    { width: 1_366, height: 768 },
+    { width: 1_600, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(
+      page.getByRole("button", { name: "Save both run records" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+  }
+  await page.getByRole("button", { name: "Save both run records" }).click();
+  await expect(page.locator(".sr-status")).toContainText(
+    "Both comparison records were saved",
+  );
+
+  await page.getByRole("link", { name: "Local library", exact: true }).click();
+  await expect(page.getByText("3 of 50")).toBeVisible();
+  expect(browserErrors).toEqual([]);
+});
+
+test("local library explains unavailable IndexedDB without crashing", async ({
+  page,
+}) => {
+  const browserErrors = collectBrowserErrors(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      value: undefined,
+    });
+  });
+  await page.goto("/library");
+  await expect(page.locator(".error-message[role='alert']")).toContainText(
+    "does not provide IndexedDB",
+  );
+  await expect(
+    page.getByText("No saved scenarios in this browser."),
+  ).toBeVisible();
   expect(browserErrors).toEqual([]);
 });

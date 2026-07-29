@@ -1,6 +1,6 @@
 # QueueForge
 
-QueueForge is a deterministic discrete-event simulation of a takeaway restaurant. Phase 2 completes the interactive browser laboratory with preset and bounded custom scenarios while keeping the framework-independent engine as the sole authority over simulation correctness.
+QueueForge is a deterministic discrete-event simulation of a takeaway restaurant. Phase 3 adds browser-local scenario/run persistence, deterministic replay verification, same-workload strategy comparison, and explicit exports while keeping the framework-independent engine as the sole authority over simulation correctness.
 
 The same validated scenario, seed, workload plan, strategy, and engine version produce the same ordered operational events, final domain state, and metrics.
 
@@ -31,6 +31,12 @@ The same validated scenario, seed, workload plan, strategy, and engine version p
 - Capped 160-sample presentation history with an accessible SVG queue chart
 - Capped recent-event timeline with stable category filtering
 - Expanded authoritative terminal metrics and deterministic digests
+- Versioned native IndexedDB repository for up to 30 scenarios and 50 terminal runs
+- Browser-local scenario library with rename, duplicate, delete, load, compare, and JSON export actions
+- Idempotent saved-run records with complete/partial semantics and JSON/CSV exports
+- Deterministic replay eligibility and authoritative digest/metric verification
+- Separate comparison Worker that executes FIFO and SEPT-with-ageing against one workload
+- Atomic two-record comparison persistence and responsive side-by-side metric reporting
 - Node.js demonstration harness and automated CI
 
 ## Requirements
@@ -49,7 +55,7 @@ pnpm dev
 
 The harness generates one workload, executes both kitchen strategies against it, and prints compact JSON summaries with the shared workload digest.
 
-`pnpm dev` builds the framework-independent engine and starts the web application. Open `/` for the product introduction or `/simulate` for the preset/custom workspace. The production browser paths are available through `pnpm e2e` after `pnpm build` and installing Playwright Chromium.
+`pnpm dev` builds the framework-independent engine and starts the web application. Open `/` for the product introduction, `/simulate` for the preset/custom workspace, `/compare` for shared-workload strategy execution, or `/library` for browser-local records. Saved run details use `/runs/[runRecordId]`. The production browser paths are available through `pnpm e2e` after `pnpm build` and installing Playwright Chromium.
 
 ## Package API
 
@@ -74,7 +80,7 @@ const summary = simulation.runToCompletion();
 const comparison = compareStrategies(DEFAULT_SCENARIO, workload);
 ```
 
-`advance()` is deliberately synchronous and bounded. The Phase 2 Web Worker adapter decides how often to call it; browser timers and playback speed never affect simulated timestamps or strategy decisions.
+`advance()` is deliberately synchronous and bounded. The simulation Web Worker adapter decides how often to call it; browser timers and playback speed never affect simulated timestamps or strategy decisions.
 
 ## Browser scenario model
 
@@ -88,6 +94,20 @@ Custom durations are entered as labelled simulated minutes or seconds. `draftToS
 Editing a draft or switching source never alters an active run. Initialisation is a deliberate replacement action. The active configuration panel retains a read-only clone of the exact accepted submission and stays tied to that Worker run.
 
 Live queue maxima and the SVG chart come from at most 160 accepted snapshot samples. Queue previews show at most five entities per stage. The recent event window retains at most 80 events and filters that bounded window without mutating it. These are transient presentation projections, not persisted authoritative analytics.
+
+## Browser-local persistence and replay
+
+The `queueforge` IndexedDB database currently uses schema version `1` with `scenarios` and `runs` stores. Opening is lazy and client-only. Repository interfaces isolate React from raw IndexedDB and allow the same semantics to be exercised with an in-memory test double.
+
+Saved scenarios contain only a validated, defensively cloned configuration, its recalculated digest, version, identity, and timestamps. Saved runs contain the exact accepted configuration and authoritative terminal `SimulationSummary`; workloads, domain-event histories, presentation projections, and React state are deliberately excluded. Capacity failures never silently delete older records.
+
+Replay is explicit. `/simulate?replay=…` loads an eligible complete current-engine record into the workspace without initialising it. The existing simulation Worker then executes the saved configuration. Verification compares the workload, operational-event and final-state digests, processed event count, simulated duration, termination, and canonical raw metrics. Results are reported as `VERIFIED`, `MISMATCH`, `INCOMPATIBLE`, or `NOT_COMPLETED`.
+
+JSON exports use versioned readable envelopes. CSV exports use stable headers, raw milliseconds/ratios, RFC 4180 escaping, and spreadsheet-formula protection. Exports are capped at 2 MB, downloaded through a short-lived object URL, and never uploaded or imported.
+
+## Strategy comparison
+
+`/compare` sends a validated preset, custom draft, or copied saved scenario to a separate comparison Worker. That Worker generates one immutable workload and runs FIFO and SEPT-with-ageing independently with `compareStrategies`. Both summaries must report the same workload digest. The interface shows raw side-by-side metrics and differences without declaring a winner. Saving a comparison preflights capacity and writes both run records atomically under one group identity.
 
 ## Repository layout
 
@@ -109,4 +129,6 @@ The test suite is strictly typechecked with a dedicated no-emit TypeScript confi
 
 QueueForge uses synthetic assumptions for engineering education and demonstration. It does not predict real restaurant performance or recommend real staffing.
 
-The current product has no persistence, saved scenarios, saved runs, replay, comparison execution in the interface, import/export, authentication, database, remote simulation API, server-side simulation, cloud synchronisation, external analytics, or deployment.
+The current product has no record import, authentication, server database, remote simulation API, server-side simulation, cloud synchronisation, sharing, external analytics, or deployment. Browser-local records disappear when site data is cleared and do not sync between browsers or profiles.
+
+No advertisers or external services receive local library data. Explicit downloads may contain the synthetic scenarios created by the user.

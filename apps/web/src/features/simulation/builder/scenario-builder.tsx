@@ -135,6 +135,7 @@ export function ScenarioBuilder({
   onPresetChange,
   onDraftChange,
   onInitialise,
+  purpose = "simulation",
 }: {
   readonly source: ScenarioSource;
   readonly selectedPresetId: PresetId;
@@ -150,6 +151,7 @@ export function ScenarioBuilder({
     source: ScenarioSource,
     presetId: PresetId | null,
   ) => void;
+  readonly purpose?: "simulation" | "comparison";
 }): ReactNode {
   const [fieldErrors, setFieldErrors] = useState<
     Readonly<Record<string, string>>
@@ -158,6 +160,7 @@ export function ScenarioBuilder({
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const selectedPreset = getPreset(selectedPresetId);
   const total = probabilityTotal(customDraft);
+  const isComparison = purpose === "comparison";
 
   const replaceDraft = (draft: ScenarioDraft): void => {
     setFieldErrors({});
@@ -209,7 +212,9 @@ export function ScenarioBuilder({
     <Panel
       className="scenario-builder"
       eyebrow="1 · Scenario source"
-      title="Configure the next run"
+      title={
+        isComparison ? "Configure the comparison" : "Configure the next run"
+      }
     >
       <div className="source-switch" aria-label="Scenario source">
         <Button
@@ -294,9 +299,11 @@ export function ScenarioBuilder({
               type="button"
               variant="primary"
             >
-              {hasActiveRun
-                ? "Reinitialise selected preset"
-                : "Initialise selected preset"}
+              {isComparison
+                ? "Compare selected preset"
+                : hasActiveRun
+                  ? "Reinitialise selected preset"
+                  : "Initialise selected preset"}
             </Button>
             <Button
               onClick={() => {
@@ -664,16 +671,19 @@ export function ScenarioBuilder({
 
           {draftDiffersFromActive ? (
             <p className="inline-notice" role="status">
-              This custom draft differs from the active Worker run. Editing
-              never changes that run; initialise explicitly to replace it.
+              {isComparison
+                ? "This custom draft differs from the last compared configuration."
+                : "This custom draft differs from the active Worker run. Editing never changes that run; initialise explicitly to replace it."}
             </p>
           ) : null}
 
           <div className="builder-actions">
             <Button disabled={!canUseWorker} type="submit" variant="primary">
-              {hasActiveRun
-                ? "Reinitialise custom scenario"
-                : "Initialise custom scenario"}
+              {isComparison
+                ? "Compare custom scenario"
+                : hasActiveRun
+                  ? "Reinitialise custom scenario"
+                  : "Initialise custom scenario"}
             </Button>
             <Button
               onClick={() => {
@@ -697,8 +707,9 @@ export function ScenarioBuilder({
 
       {draftDiffersFromActive && source === "preset" ? (
         <p className="inline-notice" role="status">
-          The selected preset is not the active Worker configuration. Initialise
-          it explicitly to replace the current run.
+          {isComparison
+            ? "The selected preset differs from the last compared configuration."
+            : "The selected preset is not the active Worker configuration. Initialise it explicitly to replace the current run."}
         </p>
       ) : null}
     </Panel>

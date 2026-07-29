@@ -14,7 +14,9 @@ import type { WorkerPort } from "../src/features/simulation/use-simulation-worke
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import HomePage from "../src/app/page";
-import SimulationPage from "../src/app/simulate/page";
+import { MemoryQueueForgeRepository } from "../src/features/persistence/memory-repository";
+import { PersistenceProvider } from "../src/features/persistence/persistence-provider";
+import { SimulationWorkspace } from "../src/features/simulation/simulation-workspace";
 
 class RuntimeWorker implements WorkerPort {
   public static latest: RuntimeWorker | null = null;
@@ -53,6 +55,14 @@ class RuntimeWorker implements WorkerPort {
   }
 }
 
+function renderSimulation(): void {
+  render(
+    <PersistenceProvider repository={new MemoryQueueForgeRepository()}>
+      <SimulationWorkspace replayId={null} scenarioId={null} />
+    </PersistenceProvider>,
+  );
+}
+
 describe("web routes and workspace", () => {
   beforeEach(() => {
     vi.stubGlobal("Worker", RuntimeWorker);
@@ -76,7 +86,7 @@ describe("web routes and workspace", () => {
   });
 
   it("renders preset metadata and lifecycle-aware controls", async () => {
-    render(<SimulationPage />);
+    renderSimulation();
 
     expect(screen.getByText("Steady Lunch")).toBeTruthy();
     expect(screen.getByText(/queueforge-phase-2a-steady-lunch/)).toBeTruthy();
@@ -130,7 +140,7 @@ describe("web routes and workspace", () => {
   });
 
   it("shows a safe worker crash message and supports recreation", async () => {
-    render(<SimulationPage />);
+    renderSimulation();
     await waitFor(() => {
       expect(RuntimeWorker.latest).not.toBeNull();
     });
@@ -157,7 +167,7 @@ describe("web routes and workspace", () => {
   });
 
   it("validates custom drafts and keeps active configuration isolated from edits", async () => {
-    render(<SimulationPage />);
+    renderSimulation();
     const customSource = screen.getByRole("button", {
       name: "Use custom scenario",
     });

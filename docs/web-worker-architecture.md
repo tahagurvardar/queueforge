@@ -1,13 +1,16 @@
-# Phase 2 web and worker architecture
+# Phase 3 web, worker, and local persistence architecture
 
 ## Current routes and scope
 
-`apps/web` is a Next.js App Router application with two routes:
+`apps/web` is a Next.js App Router application with five user-facing route shapes:
 
 - `/` explains the deterministic model, FIFO and SEPT-with-ageing, the synthetic-data disclaimer, and the current product boundary.
 - `/simulate` provides preset/custom configuration, lifecycle controls, detailed pipeline and customer-flow projections, bounded queue history, a filtered recent-event window, and authoritative terminal metrics.
+- `/compare` executes FIFO and SEPT-with-ageing on one shared workload in a separate Worker.
+- `/library` lists browser-local scenarios and terminal runs.
+- `/runs/[runRecordId]` shows a saved configuration and authoritative summary.
 
-Phase 2 does not provide persistence, saved scenarios or runs, replay, comparison execution, import/export, accounts, databases, remote simulation APIs, server simulation, sharing, external analytics, or deployment. The public experience is synthetic and non-predictive.
+Phase 3 provides native browser-local IndexedDB persistence, explicit replay, and JSON/CSV download exports. It does not provide imports, accounts, server databases, remote simulation APIs, server simulation, sharing, cloud sync, external analytics, or deployment. The public experience is synthetic and non-predictive.
 
 ## Scenario sources and validation
 
@@ -25,7 +28,29 @@ The browser Web Worker is the only owner of the authoritative `Simulation` insta
 
 Initialisation crosses the worker boundary with a serialisable scenario. The worker validates it with the `public` profile, generates the seeded workload, creates the simulation, and returns the run ID, workload digest, engine version, immutable initial snapshot, and initial domain events.
 
-There is no server simulation, API route, WebSocket, Server-Sent Event stream, or persistence layer.
+There is no server simulation, API route, WebSocket, or Server-Sent Event stream. Persistence is a client-only repository boundary and does not participate in Worker execution.
+
+## Comparison Worker
+
+The comparison Worker has an independent version-1 protocol with bounded command/job identifiers and runtime response validation. A `RUN_COMPARISON` command validates the public scenario, generates one immutable workload, and passes it to both core strategy executions. The response includes the config digest, shared workload digest, engine version, and both authoritative summaries.
+
+The React controller accepts only the response matching its current command and job. Duplicate and stale responses are ignored. Cancellation terminates the Worker and creates a fresh generation, so synchronous engine work cannot leak a late result into the new job. Worker construction/runtime errors are safe and retryable.
+
+## Local repository boundary
+
+The `queueforge` IndexedDB database version `1` has `scenarios` and `runs` stores. Scenario records are indexed by `updatedAt`; run records by `savedAt`, unique `resultKey`, and optional `comparisonGroupId`. Upgrade code only creates missing stores/indexes. Database construction does not open storage during module evaluation or server rendering.
+
+All reads validate record versions, metadata, public configurations, recalculated config digests, terminal summary structure, engine/run/strategy consistency, and comparison identities before returning deep-frozen clones. Unknown future versions and corruption are rejected with safe repository errors.
+
+Limits are 30 scenarios and 50 runs. Capacity is checked before writes and old records are never silently removed. A comparison save prepares and validates both records, checks both idempotency keys and capacity, and inserts both in one read-write transaction. Quota, blocked-open, and transaction failures preserve already loaded UI data and surface concise messages.
+
+The root persistence provider reports checking/available/unavailable states, retained validated lists, refresh/actions, safe errors, and live announcements. An injected memory repository implements the same contract for deterministic tests.
+
+## Replay verification
+
+Loading `/simulate?scenario=…` copies a saved configuration into the custom draft without initialising. Loading `/simulate?replay=…` presents a separate explicit replay action and does not reset the Worker. Only naturally complete, current-engine, current-schema records are eligible.
+
+After the existing simulation Worker reaches terminal completion, replay verification compares workload, operational-event and final-state digests, processed scheduled events, simulated duration, termination, and canonical raw metrics. Lifecycle-only event differences are intentionally excluded through the operational digest. Partial, incompatible, and mismatched results are reported separately.
 
 ## Versioned protocol
 
@@ -73,4 +98,4 @@ pnpm harness
 pnpm e2e
 ```
 
-`pnpm check` covers all non-browser Phase 1 and Phase 2 checks. `pnpm e2e` runs bounded preset, deterministic custom, invalid-form, and responsive Chromium paths against the production application after a build.
+`pnpm check` covers all non-browser checks through Phase 3. `pnpm e2e` runs bounded preset, deterministic custom, invalid-form, persistence/reload, replay verification, comparison, export, and responsive Chromium paths against the production application after a build.

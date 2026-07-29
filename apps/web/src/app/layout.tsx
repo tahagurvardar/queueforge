@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { SiteNavigation } from "@/components/site-navigation";
+import { PersistenceProvider } from "@/features/persistence/persistence-provider";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,7 +22,12 @@ export default function RootLayout({
 }>): ReactNode {
   return (
     <html data-scroll-behavior="smooth" lang="en">
-      <body>{children}</body>
+      <body>
+        <PersistenceProvider>
+          <SiteNavigation />
+          {children}
+        </PersistenceProvider>
+      </body>
     </html>
   );
 }
