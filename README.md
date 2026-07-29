@@ -8,11 +8,13 @@ can be reproduced exactly.
 The project is an engineering demonstration, not a restaurant forecast or
 staffing recommendation.
 
-## Release candidate
+## Live demo
 
-The application is prepared for a final independent audit and deployment. A
-public demo URL will be added only after the audited build is deployed; the
-repository does not claim a live production environment yet.
+Explore the production application at
+[queueforge-five.vercel.app](https://queueforge-five.vercel.app).
+
+QueueForge keeps scenarios and runs in the current browser. The live demo does
+not provide accounts, cloud persistence, or shared record URLs.
 
 | Landing                                                         | Simulation                                                                         |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

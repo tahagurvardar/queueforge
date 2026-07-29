@@ -12,14 +12,16 @@ named `queueforge`.
 - Project root directory: `apps/web`
 - Package manager: pnpm, detected from the repository lockfile
 - Install command: use the Vercel monorepo default
-- Build command: use the Next.js default for `apps/web`
+- Build command: `pnpm --dir ../.. build`
 - Output directory: use the Next.js default
 - Node.js: 24 is used by CI; the repository supports Node.js 22+
 
 The web package consumes `@queueforge/sim-core` through the pnpm workspace.
 Vercel's monorepo install must retain access to the repository root and
-`packages/sim-core`. A committed `vercel.json` is unnecessary and could conflict
-with project-level root detection.
+`packages/sim-core`. The repository-root build command compiles that workspace
+package before the web application, including in a clean Git deployment where
+no local `dist` output exists. A committed `vercel.json` is unnecessary and
+could conflict with project-level root detection.
 
 `.vercel/` is ignored. Never commit `.vercel/project.json`, tokens, organization
 IDs, project IDs, or local CLI state.
@@ -30,7 +32,7 @@ IDs, project IDs, or local CLI state.
 final production origin is known:
 
 ```text
-NEXT_PUBLIC_APP_URL=https://<production-origin>
+NEXT_PUBLIC_APP_URL=https://queueforge-five.vercel.app
 ```
 
 The parser accepts only absolute HTTP(S) origins without credentials, paths,
