@@ -92,8 +92,10 @@ environments are Node.js 24 and the pinned Playwright builds of Chromium,
 Firefox and WebKit.
 
 Engine 2.x computes its own logarithm from operations that have exactly one
-correct IEEE 754 result. Its runs are pinned by digest in
-`packages/sim-core/test/serial/golden.test.ts`.
+correct IEEE 754 result, and experiment statistics follow the same rule. A lint
+rule keeps other `Math` functions out. Its runs are pinned by digest in
+`packages/sim-core/test/serial/golden.test.ts`, and `pnpm e2e:server` compares
+whole experiment reports between Node.js, Chromium, Firefox and WebKit.
 
 ## Two engines
 
@@ -164,8 +166,10 @@ download action.
 
 ## Production boundary
 
-The application has no server simulation, API route, account, remote database,
-analytics origin, external font, or third-party runtime script. Security headers
+The web application has no server simulation, API route, account, remote
+database, analytics origin, external font, or third-party runtime script. The
+optional [local service](./api.md) is a separate pair of processes for one user
+on one machine. It must not be deployed publicly: it has no authentication. Security headers
 deny framing and unused browser capabilities, limit origins to self, and retain
 only the inline script/style allowances required by Next.js hydration.
 

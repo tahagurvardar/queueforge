@@ -22,3 +22,6 @@ benchmark-results/
 
 # Local agent tooling
 .serena/
+
+# Local service data
+.data/

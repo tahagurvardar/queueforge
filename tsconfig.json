@@ -1,7 +1,17 @@
 {
   "files": [],
   "references": [
-    { "path": "./packages/sim-core" },
-    { "path": "./packages/sim-testkit" }
+    {
+      "path": "./packages/sim-core"
+    },
+    {
+      "path": "./packages/sim-testkit"
+    },
+    {
+      "path": "./packages/api-client"
+    },
+    {
+      "path": "./apps/server"
+    }
   ]
 }
