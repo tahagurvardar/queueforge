@@ -1,8 +1,13 @@
-# Web, Worker, and local-persistence architecture
+# Version 1 workspaces: Workers and local persistence
 
-## Current routes and scope
+This page describes the version 1 workspaces, which version 2 keeps for saved
+records. They moved from `/simulate` and `/compare` to `/v1/simulate` and
+`/v1/compare`, and old links redirect. For version 2, read
+[architecture.md](architecture.md).
 
-`apps/web` is a Next.js App Router application with five user-facing route shapes:
+## Routes and scope of version 1.0.0
+
+`apps/web` was a Next.js App Router application with five user-facing route shapes:
 
 - `/` explains the deterministic model, FIFO and SEPT-with-ageing, the synthetic-data disclaimer, and the current product boundary.
 - `/simulate` provides preset/custom configuration, lifecycle controls, detailed pipeline and customer-flow projections, bounded queue history, a filtered recent-event window, and authoritative terminal metrics.

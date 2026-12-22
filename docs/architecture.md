@@ -1,178 +1,122 @@
-# QueueForge v1 architecture
+# Architecture
+
+## Parts
 
 ```mermaid
 flowchart TB
-  React["Next.js / React main thread"]
-  SimWorker["Interactive simulation Worker"]
-  CompareWorker["Strategy comparison Worker"]
-  Core["Framework-independent sim-core"]
-  IndexedDB["IndexedDB repository"]
-  Downloads["Explicit JSON / CSV downloads"]
+  subgraph web["apps/web"]
+    PAGES["Pages and components"]
+    ENGINEW["engine.worker<br/>runs and experiments"]
+    V1W["simulation.worker, comparison.worker<br/>version 1"]
+    STUDIO[("IndexedDB queueforge-studio")]
+    OLD[("IndexedDB queueforge<br/>version 1")]
+  end
+  subgraph server["apps/server"]
+    API["API process"]
+    WORKER["Worker process"]
+    THREAD["Simulation thread"]
+    SQLITE[("SQLite")]
+  end
+  CLIENT["packages/api-client"]
+  CORE["packages/sim-core"]
 
-  React -->|"validated commands"| SimWorker
-  React -->|"validated comparison job"| CompareWorker
-  SimWorker --> Core
-  CompareWorker --> Core
-  SimWorker -->|"bounded immutable projections"| React
-  CompareWorker -->|"two authoritative summaries"| React
-  React <--> IndexedDB
-  React --> Downloads
+  PAGES --> ENGINEW --> CORE
+  PAGES --> V1W --> CORE
+  PAGES <--> STUDIO
+  PAGES <--> OLD
+  PAGES --> CLIENT --> API
+  API <--> SQLITE
+  WORKER <--> SQLITE
+  WORKER --> THREAD --> CORE
 ```
 
-## Boundary
+Rules that keep the parts apart:
 
-`@queueforge/sim-core` is the authoritative domain package. It imports no React, Next.js, DOM, timer, storage, database, or Node-specific API. The same compiled package can run in Node tests or a browser Web Worker.
-
-The engine has four distinct data layers:
-
-1. A validated, immutable scenario.
-2. An immutable workload plan generated before strategy execution.
-3. Mutable engine-owned runtime state.
-4. Immutable domain events and derived summaries exposed to callers.
-
-Callers receive defensive snapshots and cannot mutate the engine’s maps, queues, entities, or scheduler.
-
-Imported workload entries must use the generated `customer-NNNN` identifier
-shape and bounded safe-integer timestamps and service durations. This keeps
-derived order identifiers unique and prevents invalid numbers from entering the
-scheduler.
-
-## Simulated time and control
-
-Simulation time is an integer millisecond offset beginning at zero. The engine never reads wall-clock time.
-
-- `start()` changes `READY` to `RUNNING`.
-- `advance(n)` processes at most `n` scheduled events while running.
-- `pause()` prevents `advance()` from processing.
-- `step()` processes exactly one scheduled event while paused.
-- `resume()` returns to running.
-- `stop()` records a partial manual result.
-- `reset()` reconstructs the runtime from the same immutable inputs.
-- `runToCompletion()` is the Node/test convenience loop.
-
-This separation lets a future worker choose batch and presentation frequency without changing the event stream.
-
-## Event scheduler
-
-The binary heap orders scheduled events by:
-
-1. simulated timestamp;
-2. explicit precedence;
-3. monotonic insertion sequence.
-
-Service completions precede arrivals and patience expiry at an equal timestamp. Consequently, a station released at the exact patience boundary may begin serving the waiting customer before the expiry event is evaluated. The expiry then becomes a safe stale event.
-
-Operational queues use their own monotonic insertion sequence. FIFO and
-equal-estimate SEPT ties therefore preserve actual enqueue order independently
-of scheduler activity or locale-sensitive string comparison.
-
-Domain events use a separate monotonic sequence. Their payloads include authoritative queue lengths, waits, service durations, resource busy durations, and relevant entity identifiers.
-
-## Determinism
-
-The workload generator normalises a text or numeric seed to an unsigned 32-bit value and derives four named streams:
-
-- arrivals;
-- complexity;
-- service;
-- patience.
-
-Strategy execution consumes no random values. FIFO and SEPT-with-ageing therefore receive byte-for-byte identical workload content.
-
-The current `qf-…` digest is a canonical JSON plus FNV-1a-64 reproducibility identifier. It is used to detect accidental drift and compare runs; it is not a cryptographic signature and must not be treated as a hostile-input security primitive.
-
-The operational-event digest omits lifecycle-only start, pause, and resume events and canonicalises the remaining event facts. That makes an interrupted run comparable with uninterrupted execution. The full event digest remains available for auditing the exact command history.
-
-### What is guaranteed, and where
-
-Engine 1.x draws arrival gaps with `Math.log`. ECMAScript lets each engine
-choose the precision of that function, so equal version 1 results across
-browsers are something we test, not something the language guarantees. The tested
-environments are Node.js 24 and the pinned Playwright builds of Chromium,
-Firefox and WebKit.
-
-Engine 2.x computes its own logarithm from operations that have exactly one
-correct IEEE 754 result, and experiment statistics follow the same rule. A lint
-rule keeps other `Math` functions out. Its runs are pinned by digest in
-`packages/sim-core/test/serial/golden.test.ts`, and `pnpm e2e:server` compares
-whole experiment reports between Node.js, Chromium, Firefox and WebKit.
+- `sim-core` imports nothing: no React, no Node.js, no browser interface. It is
+  the only code that simulates, calculates statistics or decides whether a
+  scenario or an exported file is valid.
+- Pages never simulate on the main thread.
+- The service is optional. No page contacts it before the user connects.
+- Data from outside is checked where it enters: files, HTTP bodies, messages from
+  Web Workers and records read from storage.
 
 ## Two engines
 
-| Engine | Scenario schema | Purpose                                                                                           |
-| ------ | --------------- | ------------------------------------------------------------------------------------------------- |
-| 1.0.1  | 1               | Restaurant with three fixed stages. Frozen: golden digests pin it, so saved runs stay replayable. |
-| 2.0.0  | 2               | One to eight serial stages with their own capacity, service times and queue discipline.           |
+| Engine | Scenario format | Purpose                                                                         |
+| ------ | --------------- | ------------------------------------------------------------------------------- |
+| 1.0.1  | 1               | Restaurant with three fixed stages. Frozen, so that saved runs can be replayed. |
+| 2.0.0  | 2               | One to eight stages with their own servers, service times and queue rule.       |
 
 A saved run is only replayed by the engine that produced it. A version 1
-scenario can be converted into a version 2 scenario, which leaves the saved
-record unchanged. On identical demand both engines give every customer the same
-times. Demand that version 2 generates itself differs, because it draws random
-numbers differently.
+scenario can be converted into a version 2 scenario; the saved record stays as it
+is. On identical demand both engines give every customer the same times. Demand
+that engine 2 generates itself differs, because it draws random numbers
+differently.
 
-Version 2 data must not raise the version of the `queueforge` IndexedDB
-database: version 1 could then no longer open it after a rollback.
+## Determinism
 
-## Failure and bounds
+Simulated time is a whole number of milliseconds. The engine never reads the
+clock. The event queue orders by time, then by a fixed precedence, then by order
+of insertion: completions come before arrivals, and both before lost patience.
 
-Validation occurs at both scenario and workload boundaries. Invalid commands and transitions throw typed errors without silently mutating the requested entity transition.
+The seed feeds separate random streams for arrivals, types, service times and
+patience. The workload is generated before the run, and queue rules use no random
+numbers. Variants of an experiment therefore meet the same customers.
 
-Runs terminate through:
+Digests (`qf-…`, FNV-1a over canonical JSON) detect accidental differences. They
+are not signatures and give no protection against forgery.
 
-- normal completion;
-- manual stop;
-- processed-event bound;
-- simulated-time bound;
-- invariant failure.
+Engine 1 uses `Math.log`, whose last digits may differ between browsers. Equal
+results across browsers are tested for it, not guaranteed. Engine 2 and the
+statistics calculate logarithms and quantiles from operations with exactly one
+correct IEEE 754 result, and a lint rule keeps other `Math` functions out.
 
-Bounded and stopped summaries set `isComplete` to `false`. Busy resources are closed at the terminal timestamp so partial utilisation remains event-auditable.
+Digests of 28 version 1 runs and of the version 2 templates are stored in the
+tests. A change that alters one needs a new engine version.
 
-## Browser adapter and persistence seams
+Both engines check their own state while running: nothing is lost or counted
+twice, queues and servers match, and every transition is allowed. A violation
+ends the run with an error instead of a wrong result.
 
-The simulation Web Worker owns one simulation instance and translates validated protocol commands to this narrow API. It rejects stale run IDs and version mismatches outside the core. A separate comparison Worker validates one scenario, generates one workload, and invokes the core comparison API for FIFO and SEPT-with-ageing. Neither authoritative execution path runs on the React main thread.
+## A run in the studio
 
-React owns editable drafts, source selection, bounded presentation history, event filtering, layout, playback presentation settings, and explicit persistence actions. A repository interface separates React from native IndexedDB. The `queueforge` database opens only on the client and stores versioned scenario configurations and terminal summaries, never active simulations, events, workload plans, or presentation history.
+The Web Worker calculates the whole run at once and returns the result and all
+events. Playback then moves a position through these events; it changes only what
+is shown. Runs with more than 150,000 events give results without playback.
 
-Replay reuses the simulation Worker rather than introducing another engine path. Eligibility requires a naturally completed record with the current engine and scenario schema. Verification uses the saved operational facts and canonical metrics while ignoring lifecycle-only pause/resume differences.
+## An experiment
 
-No release-hardening change modifies scheduling, engine version, or
-simulated-time semantics. See
-[Web Worker architecture](./web-worker-architecture.md) for the browser
-boundaries.
+`runExperiment` in `sim-core` runs the variants replication by replication and
+reports each one. The browser runs it in a Web Worker, the service in a thread. A
+report is a function of the replications alone, so an import is recalculated
+instead of trusted.
 
-## Persistence, replay, and export trust boundaries
+## The service
 
-The `queueforge` IndexedDB schema version is `1`. The `scenarios` store contains
-version-1 validated configurations; the `runs` store contains version-1
-terminal summaries and exact accepted configurations. Scenario and run limits
-are 30 and 50. Unique result keys make duplicate run writes idempotent, while
-one read-write transaction saves or rejects both sides of a comparison.
+The API and the workers are separate processes that share only the database.
+[api.md](api.md) explains leases, fences and retries. In short:
 
-Every read recalculates configuration and result digests, checks record
-versions, rejects future or malformed data, and returns a deep-frozen defensive
-clone. Neither workloads, domain-event streams, active Worker state, nor bounded
-React projections cross the persistence boundary.
+- the API validates, stores and answers, and never simulates;
+- a worker claims a job in one transaction and runs it in a thread, so that its
+  heartbeat continues during calculations;
+- every write of a worker checks the number of its claim;
+- SQLite runs in WAL mode with full synchronisation. `Store` is the interface that
+  another database would implement.
 
-Replay is compatible only with naturally completed records using engine
-`1.0.1` and the current scenario schema. Verification compares raw canonical
-engine version, workload, operational events, final state, termination,
-processed scheduled events, duration, and each metric field. Historical records
-are never rewritten by replay.
+## Storage in the browser
 
-Exports use version-1 envelopes, bounded UTF-8 size, safe filenames, RFC 4180
-escaping, and spreadsheet-formula protection that preserves legitimate numeric
-values. Blob URLs are revoked immediately after the browser receives the
-download action.
+Version 2 has its own database, `queueforge-studio`. Raising the version of the
+version 1 database would lock version 1 out of its data after a rollback. A
+record that cannot be read is shown as such, can be exported or deleted, and
+does not hide the others.
 
-## Production boundary
+The version 1 workspaces remain at `/v1/simulate` and `/v1/compare`. They are
+described in [web-worker-architecture.md](web-worker-architecture.md).
 
-The web application has no server simulation, API route, account, remote
-database, analytics origin, external font, or third-party runtime script. The
-optional [local service](./api.md) is a separate pair of processes for one user
-on one machine. It must not be deployed publicly: it has no authentication. Security headers
-deny framing and unused browser capabilities, limit origins to self, and retain
-only the inline script/style allowances required by Next.js hydration.
+## Security boundary
 
-The application release is `1.0.0`; engine `1.0.1`, database schema `1`, record
-versions, export versions, and Worker protocol versions are independent
-compatibility concepts.
+The pages need no server code, secret or third-party origin. The service has no
+login. It accepts loopback addresses, known host names, exact page origins and
+JSON bodies only, which keeps other websites and other machines out, but not
+other programs on the same computer. Public builds leave the service out of their
+Content Security Policy.

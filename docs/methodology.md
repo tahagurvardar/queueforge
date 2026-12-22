@@ -1,5 +1,8 @@
 # Simulation methodology
 
+The sections up to "Limitations" describe engine 1, the restaurant. Engine 2
+keeps its ideas and generalises the stages, see below.
+
 ## Synthetic workload
 
 Arrivals use a seeded exponential inter-arrival model bounded by the scenario horizon and customer limit. This is a synthetic teaching model, not measured demand.
@@ -52,11 +55,23 @@ QueueForge does not model food safety, inventory, equipment dependencies, prepar
 
 Results compare behavior inside this synthetic model. They do not establish an overall best strategy, predict a real restaurant, or recommend real staffing.
 
-QueueForge also does not model production availability. Browser-local records
-are not cloud backups, may be unavailable in private browsing, and disappear
-when site data is cleared. The application must load from its deployed origin
-before IndexedDB records can be used. JSON/CSV download is the only manual
-backup mechanism in v1; import is intentionally absent.
+## Engine 2: serial stages
+
+- Work passes one to eight stages in a fixed order. Each stage has 1 to 64
+  servers, a queue rule and a service time for every type of work.
+- Arrivals follow a seeded exponential model until the horizon or the maximum
+  number is reached. Each arrival gets a type by its probability.
+- Service times are uniform between two limits, uniform around an estimate, or
+  exponential. Shortest first compares estimates or expected values, never the
+  real duration.
+- With patience, work leaves when the first stage has not started in time. Later
+  stages have no patience.
+- There is no branching, rework, batching, breakdown, shift change or transport
+  time between stages.
+
+The engine is checked against theory: long runs of M/M/1, M/M/2 and M/D/1 queues
+must fall inside 99.9% intervals around the known results. On the demand of 200
+version 1 workloads it gives every customer the same times as engine 1.
 
 ## Statistics over repeated runs
 
@@ -87,7 +102,7 @@ independent seeds and gives all variants the same demand in each replication.
 
 ## Comparison interpretation
 
-The comparison interface controls workload variation by generating one immutable workload from the submitted scenario and passing it to both strategies. A matching workload digest is the visible fairness proof. Reported deltas are `SEPT-with-ageing minus FIFO` for that synthetic workload only.
+The version 1 comparison controls workload variation by generating one immutable workload from the submitted scenario and passing it to both strategies. A matching workload digest is the visible fairness proof. Reported deltas are `SEPT-with-ageing minus FIFO` for that synthetic workload only.
 
 No composite score or winner label is calculated. Lower wait on one metric can coexist with different fairness, abandonment, throughput, or complexity-group behavior. Saved comparisons retain both raw authoritative summaries so later exports do not depend on rounded display values.
 

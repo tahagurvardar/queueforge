@@ -139,7 +139,7 @@ describe("release hardening", () => {
 
   it("keeps the screenshot fixture explicit and stable", () => {
     expect(SCREENSHOT_CLOCK_ISO).toBe("2026-08-01T10:00:00.000Z");
-    expect(SCREENSHOT_SCENARIO_NAME).toBe("Release Candidate Lunch");
+    expect(SCREENSHOT_SCENARIO_NAME).toBe("Job shop, two shifts");
     expect(SCREENSHOT_VIEWPORTS).toEqual({
       desktop: { width: 1440, height: 900 },
       mobile: { width: 390, height: 844 },
