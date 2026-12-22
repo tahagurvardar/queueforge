@@ -45,4 +45,26 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "error",
     },
   },
+  {
+    // ECMAScript leaves the precision of these to each engine, so results
+    // could differ between browsers. The frozen version 1 workload keeps its
+    // Math.log.
+    files: ["packages/sim-core/src/**/*.ts"],
+    ignores: ["packages/sim-core/src/workload.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "MemberExpression[object.name='Math'][property.name=/^(a?(sin|cos|tan)h?|atan2|cbrt|exp|expm1|hypot|log|log10|log1p|log2|pow)$/]",
+          message: "Not reproducible across engines. Use portable arithmetic.",
+        },
+        {
+          selector:
+            ":matches(BinaryExpression[operator='**'], AssignmentExpression[operator='**='])",
+          message: "Not reproducible across engines. Multiply instead.",
+        },
+      ],
+    },
+  },
 );

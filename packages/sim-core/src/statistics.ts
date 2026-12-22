@@ -46,7 +46,7 @@ function mean(values: readonly number[]): number {
 /** Sample standard deviation, with n - 1 in the denominator. */
 function standardDeviation(values: readonly number[], average: number): number {
   const squares = values.reduce(
-    (total, value) => total + (value - average) ** 2,
+    (total, value) => total + (value - average) * (value - average),
     0,
   );
   return Math.sqrt(squares / (values.length - 1));
@@ -108,35 +108,8 @@ export function describeSample(
   };
 }
 
-/** Lanczos approximation (g = 7), accurate to about 15 digits here. */
-function logGamma(value: number): number {
-  const coefficients = [
-    676.5203681218851, -1259.1392167224028, 771.3234287776531,
-    -176.6150291621406, 12.507343278686905, -0.13857109526572012,
-    9.984369578019572e-6, 1.5056327351493116e-7,
-  ];
-  const x = value - 1;
-  const t = x + 7.5;
-  const series = coefficients.reduce(
-    (total, coefficient, index) => total + coefficient / (x + index + 1),
-    0.9999999999998099,
-  );
-  return (
-    0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(series)
-  );
-}
-
-/** Regularised incomplete beta function, by Lentz's continued fraction. */
-function incompleteBeta(x: number, a: number, b: number): number {
-  if (x <= 0) {
-    return 0;
-  }
-  if (x >= 1) {
-    return 1;
-  }
-  if (x > (a + 1) / (a + b + 2)) {
-    return 1 - incompleteBeta(1 - x, b, a);
-  }
+/** Continued fraction of the incomplete beta function, by Lentz's method. */
+function betaFraction(x: number, a: number, b: number): number {
   const tiny = 1e-300;
   const guard = (value: number): number =>
     Math.abs(value) < tiny ? tiny : value;
@@ -157,14 +130,31 @@ function incompleteBeta(x: number, a: number, b: number): number {
       break;
     }
   }
-  const front = Math.exp(
-    logGamma(a + b) -
-      logGamma(a) -
-      logGamma(b) +
-      a * Math.log(x) +
-      b * Math.log(1 - x),
-  );
-  return (front * fraction) / a;
+  return fraction;
+}
+
+/**
+ * Probability that |T| exceeds t, for whole degrees of freedom. It equals the
+ * incomplete beta function I_x(n / 2, 1 / 2) with x = n / (n + t^2). The
+ * general formula needs gamma functions, logarithms and powers, whose last
+ * digits differ between browsers. For whole n a recurrence replaces them.
+ */
+function probabilityOutside(t: number, degreesOfFreedom: number): number {
+  const x = degreesOfFreedom / (degreesOfFreedom + t * t);
+  const rest = (t * t) / (degreesOfFreedom + t * t);
+  const isOdd = degreesOfFreedom % 2 === 1;
+  // B(1/2, 1/2) = pi, B(1, 1/2) = 2, B(n/2 + 1, 1/2) = B(n/2, 1/2) n / (n + 1)
+  let beta = isOdd ? Math.PI : 2;
+  let power = isOdd ? Math.sqrt(x) : x;
+  for (let n = isOdd ? 1 : 2; n < degreesOfFreedom; n += 2) {
+    beta *= n / (n + 1);
+    power *= x;
+  }
+  const front = (power * Math.sqrt(rest)) / beta;
+  const a = degreesOfFreedom / 2;
+  return x > (a + 1) / (a + 2.5)
+    ? 1 - 2 * front * betaFraction(rest, 0.5, a)
+    : (front * betaFraction(x, a, 0.5)) / a;
 }
 
 /** The t for which a central interval holds `confidence` of the probability. */
@@ -179,22 +169,16 @@ export function studentTCritical(
   ) {
     throw new RangeError("Invalid confidence or degrees of freedom.");
   }
-  const outside = (t: number): number =>
-    incompleteBeta(
-      degreesOfFreedom / (degreesOfFreedom + t * t),
-      degreesOfFreedom / 2,
-      0.5,
-    );
   const target = 1 - confidence;
   let low = 0;
   let high = 1;
-  while (outside(high) > target) {
+  while (probabilityOutside(high, degreesOfFreedom) > target) {
     low = high;
     high *= 2;
   }
   for (let step = 0; step < 100; step += 1) {
     const middle = (low + high) / 2;
-    if (outside(middle) > target) {
+    if (probabilityOutside(middle, degreesOfFreedom) > target) {
       low = middle;
     } else {
       high = middle;

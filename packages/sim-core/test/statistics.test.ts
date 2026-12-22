@@ -23,6 +23,8 @@ describe("Student t critical values", () => {
     [0.95, 120, 1.9799304],
     [0.99, 9, 3.2498355],
     [0.9, 5, 2.0150484],
+    [0.95, 2, 4.3026527],
+    [0.99, 1, 63.6567412],
   ])("confidence %s with %s degrees of freedom", (confidence, df, expected) => {
     expect(studentTCritical(confidence, df)).toBeCloseTo(expected, 6);
   });
