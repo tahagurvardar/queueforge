@@ -6,6 +6,7 @@
   "scripts": {
     "bench": "tsx bench/service.ts",
     "build": "tsc -b",
+    "maintenance": "node dist/maintenance.js",
     "start": "node dist/start.js",
     "start:api": "node dist/api-main.js",
     "start:worker": "node dist/worker-main.js",
