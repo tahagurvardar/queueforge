@@ -1,7 +1,7 @@
 "use client";
 
 import { SERIAL_TEMPLATES } from "@queueforge/sim-core";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/kit";
 import { runInWorker } from "@/features/studio/engine-client";
@@ -40,7 +40,8 @@ export function LiveLine(): ReactNode {
   if (output !== null && controls.playback !== null && !started) {
     setStarted(true);
   }
-  useEffect(() => {
+  // Before painting, or the page would flash the empty line at the start.
+  useLayoutEffect(() => {
     if (!started) {
       return;
     }

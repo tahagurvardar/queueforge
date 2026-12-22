@@ -99,17 +99,30 @@ afterEach(() => {
 
 describe("landing page", () => {
   it("shows a real run, stays still when asked to, and says what it is not", async () => {
-    render(<HomePage />);
+    const { container } = render(<HomePage />);
     expect(
       screen.getByRole("heading", { level: 1, name: /See where the queue/ }),
     ).toBeTruthy();
-    await waitFor(() =>
-      expect(
-        (screen.getByRole("button", { name: "Play" }) as HTMLButtonElement)
-          .disabled,
-      ).toBe(false),
-    );
-    expect(Number(screen.getByTestId("working-picking").textContent)).toBe(7);
+    const play = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Play",
+    });
+    // Every state of the page counts, also one that is replaced at once.
+    const working = new Set<string | null>();
+    const observer = new MutationObserver(() => {
+      if (!play.disabled) {
+        working.add(screen.getByTestId("working-picking").textContent);
+      }
+    });
+    observer.observe(container, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    await waitFor(() => expect(working.size).toBeGreaterThan(0));
+    await waitFor(() => expect(working).toContain("7"));
+    observer.disconnect();
+    expect([...working]).toEqual(["7"]);
     expect(screen.getByText(/All demand is synthetic/)).toBeTruthy();
   });
 });
