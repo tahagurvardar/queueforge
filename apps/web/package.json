@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "e2e": "playwright test",
     "e2e:compat": "playwright test --config playwright.compat.config.ts",
     "lint": "eslint .",
-    "start": "next start",
+    "start": "next start --hostname 127.0.0.1",
     "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "test": "vitest run --config vitest.config.ts",
     "test:a11y": "playwright test --config playwright.a11y.config.ts",
