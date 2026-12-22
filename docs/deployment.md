@@ -1,57 +1,70 @@
-# Vercel deployment readiness
+# Deployment
 
-QueueForge is compatible with Vercel Hobby and needs no paid feature, database,
-external storage, server secret, or runtime simulation function.
-
-## Project configuration
-
-Import or link the GitHub repository explicitly and create or reuse a project
-named `queueforge`.
-
-- Framework preset: Next.js
-- Project root directory: `apps/web`
-- Package manager: pnpm, detected from the repository lockfile
-- Install command: use the Vercel monorepo default
-- Build command: `pnpm --dir ../.. build`
-- Output directory: use the Next.js default
-- Node.js: 24 is used by CI; the repository supports Node.js 22+
-
-The web package consumes `@queueforge/sim-core` through the pnpm workspace.
-Vercel's monorepo install must retain access to the repository root and
-`packages/sim-core`. The repository-root build command compiles that workspace
-package before the web application, including in a clean Git deployment where
-no local `dist` output exists. A committed `vercel.json` is unnecessary and
-could conflict with project-level root detection.
-
-`.vercel/` is ignored. Never commit `.vercel/project.json`, tokens, organization
-IDs, project IDs, or local CLI state.
-
-## Canonical URL
-
-`NEXT_PUBLIC_APP_URL` is public metadata, not a secret. Set it only after the
-final production origin is known:
-
-```text
-NEXT_PUBLIC_APP_URL=https://queueforge-five.vercel.app
+```mermaid
+flowchart LR
+  subgraph anywhere["Static hosting, for example Vercel"]
+    PAGES["Next.js pages"]
+  end
+  subgraph user["The computer of the user"]
+    BROWSER["Browser<br/>engine in Web Workers<br/>IndexedDB"]
+    subgraph optional["Optional local service, loopback only"]
+      API["API process"]
+      WORKER["Worker processes<br/>one thread per job"]
+      DB[("SQLite file")]
+    end
+    LOCALPAGES["Next.js pages<br/>started locally"]
+  end
+  PAGES --> BROWSER
+  LOCALPAGES --> BROWSER
+  BROWSER -. "only from local pages" .-> API
+  API --> DB
+  WORKER --> DB
 ```
 
-The parser accepts only absolute HTTP(S) origins without credentials, paths,
-queries, or fragments. When the explicit value is absent or invalid, a Vercel build uses
-`VERCEL_PROJECT_PRODUCTION_URL`, then its current `VERCEL_URL`; only non-Vercel
-builds fall back to `http://localhost:3000`. Malformed values cannot create
-invalid metadata.
+| Part            | Where it can run                      | State                                               |
+| --------------- | ------------------------------------- | --------------------------------------------------- |
+| Pages           | Vercel Hobby, or any host for Next.js | Version 1.0.0 is public. Version 2 is not deployed. |
+| API and workers | The computer of the user              | Works, tested on Windows and Linux                  |
+| API and workers | A server on the internet              | **Not supported.** They have no login.              |
 
-## Final release workflow
+The public pages are complete without the service. Their Content Security
+Policy does not even allow a connection to it.
 
-1. Verify Vercel CLI authentication and the intended personal/team scope.
-2. Link the repository and project explicitly; confirm `apps/web` as the root.
-3. Create a preview deployment from the audited release commit.
-4. Verify the preview routes, metadata, headers, Workers, IndexedDB reload,
-   exports, responsive layouts, and browser console.
-5. Set the production `NEXT_PUBLIC_APP_URL` after the canonical origin exists.
-6. Promote the exact verified preview when possible, or perform a production
-   deployment from the same audited commit.
-7. Verify production again and retain the previous deployment as the rollback
-   reference.
+## Pages on Vercel
 
-There is deliberately no deployment job or Vercel secret in GitHub Actions.
+- Framework preset: Next.js
+- Root directory: `apps/web`, with access to files outside it
+- Build command: `pnpm --dir ../.. build`
+- Install command and output directory: the defaults
+- Node.js: 24
+
+The build command compiles the workspace packages first. A `vercel.json` is not
+needed. No secret and no paid feature is used. Never commit `.vercel/`.
+
+`NEXT_PUBLIC_APP_URL` is the public address for metadata, for example
+`https://queueforge-five.vercel.app`. It must be an origin without a path. When
+it is missing, a Vercel build uses the address that Vercel provides.
+
+To release: create a preview from the audited commit, go through the
+[release checklist](release-checklist.md), then promote that preview. To roll
+back, promote the previous deployment.
+
+GitHub Actions deploys nothing and holds no Vercel secret.
+
+## What hosting the service would need
+
+This is a list of missing work, not an instruction.
+
+1. **Login and separation of users.** Today everyone who reaches the API can
+   read and delete everything. The server therefore refuses to listen on
+   anything but a loopback address.
+2. **TLS** and rate limits per user.
+3. **Permanent processes.** The worker polls and renews leases for as long as it
+   runs. Vercel Functions end after a time limit and cannot replace it. A
+   virtual machine or a container that keeps running can.
+4. **A persistent local disk** for SQLite, with backups. Network file systems do
+   not support the write-ahead log.
+5. **PostgreSQL** instead of SQLite as soon as workers run on several machines.
+   Implement the `Store` interface in `apps/server/src/store.ts` for it.
+
+Operating the local service is described in [operations.md](operations.md).

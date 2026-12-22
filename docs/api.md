@@ -77,13 +77,17 @@ QUEUED -> RUNNING -> SUCCEEDED
 | `QUEUEFORGE_ALLOWED_ORIGINS`    | `http://127.0.0.1:3000,http://localhost:3000` | Pages that may call the API                         |
 | `QUEUEFORGE_CONCURRENCY`        | 2                                             | Jobs per worker process                             |
 | `QUEUEFORGE_MAX_ACTIVE_JOBS`    | 20                                            | Queued and running jobs                             |
+| `QUEUEFORGE_MAX_JOBS`           | 2000                                          | Stored jobs, finished ones included                 |
+| `QUEUEFORGE_MAX_EXPERIMENTS`    | 500                                           | Stored experiments                                  |
+| `QUEUEFORGE_MAX_SCENARIOS`      | 500                                           | Stored scenarios                                    |
 | `QUEUEFORGE_MAX_WORK`           | 10000000                                      | Replications x entities x stages, over all variants |
 | `QUEUEFORGE_MAX_BODY_BYTES`     | 8388608                                       | Request size, enough for the largest export         |
 | `QUEUEFORGE_LEASE_MS`           | 15000                                         | Time until a silent worker is replaced              |
 | `QUEUEFORGE_MAX_ATTEMPTS`       | 3                                             | Attempts per job                                    |
 | `QUEUEFORGE_ATTEMPT_TIMEOUT_MS` | 900000                                        | Longest attempt                                     |
 
-`apps/server/src/config.ts` lists the rest.
+`apps/server/src/config.ts` lists the rest. [operations.md](operations.md)
+describes starting, stopping, backups and rollback.
 
 ## Storage
 

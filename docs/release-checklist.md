@@ -1,18 +1,18 @@
-# QueueForge release checklist
+# Release checklist
 
-- [ ] Confirm the release branch and working tree are understood.
-- [ ] Run `pnpm install --frozen-lockfile`.
-- [ ] Run `pnpm release:check`.
-- [ ] Regenerate and visually review `pnpm screenshots`.
-- [ ] Confirm no generated failure artifacts, secrets, or `.vercel` state.
-- [ ] Create a Vercel preview from the audited commit.
-- [ ] Verify all public routes, security headers, Workers, IndexedDB reload,
-      replay, comparison fairness, and Blob exports on the preview.
-- [ ] Confirm `NEXT_PUBLIC_APP_URL` only when the production canonical origin is
-      known.
-- [ ] Merge the audited branch into `main`.
-- [ ] Promote the verified preview or deploy the exact audited commit to
-      production.
-- [ ] Re-run production route and browser checks.
-- [ ] Tag `v1.0.0` and publish the GitHub release.
-- [ ] Record the previous production deployment as the rollback reference.
+Local:
+
+- [ ] The working tree is clean and the branch is the intended one.
+- [ ] `pnpm install --frozen-lockfile` and `pnpm release:check` succeed.
+- [ ] `pnpm screenshots` was run, and every image was looked at.
+- [ ] `CHANGELOG.md` describes the release.
+
+Remote, each step needs a decision by the maintainer:
+
+- [ ] Push the branch. CI succeeds on Windows and Linux.
+- [ ] Merge into `main`.
+- [ ] Create a Vercel preview from that commit. Check all pages, a saved run
+      after a reload, exports, the version 1 records of an existing browser
+      profile, the security headers and the console.
+- [ ] Promote the preview. Keep the previous deployment for a rollback.
+- [ ] Tag the release and publish its notes.

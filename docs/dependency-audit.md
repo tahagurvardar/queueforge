@@ -35,4 +35,7 @@ and Playwright servers therefore also bind to `127.0.0.1` only.
 
 - CI installs from the frozen lockfile.
 - Packages allowed to run build scripts are listed in `pnpm-workspace.yaml`.
+  `better-sqlite3` is not among them, because it contains its binaries.
+- CI runs `pnpm audit` for every change and once a week.
+- GitHub Actions are pinned to commits, with the version in a comment.
 - No dependency override is active.
