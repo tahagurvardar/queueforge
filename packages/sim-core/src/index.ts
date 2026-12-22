@@ -60,7 +60,9 @@ export { generateWorkload } from "./workload.js";
 export { parseNewScenario } from "./strict-input.js";
 export * from "./statistics.js";
 export * from "./experiment.js";
+export * from "./export-file.js";
 export * from "./serial/types.js";
+export { expectedLoads } from "./serial/load.js";
 export { SerialSimulation, type SerialOptions } from "./serial/engine.js";
 export {
   serialScenarioFromV1,

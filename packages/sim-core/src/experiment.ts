@@ -215,11 +215,25 @@ const RUN_METRICS: readonly (MetricDefinition & {
     read: ({ metrics }) => metrics.leadTime.mean,
   },
   {
+    id: "lead-time-median",
+    name: "Median lead time",
+    unit: "ms",
+    better: "LOWER",
+    read: ({ metrics }) => metrics.leadTime.median,
+  },
+  {
     id: "lead-time-p95",
     name: "P95 lead time",
     unit: "ms",
     better: "LOWER",
     read: ({ metrics }) => metrics.leadTime.p95,
+  },
+  {
+    id: "lead-time-p99",
+    name: "P99 lead time",
+    unit: "ms",
+    better: "LOWER",
+    read: ({ metrics }) => metrics.leadTime.p99,
   },
   {
     id: "throughput",
@@ -246,6 +260,7 @@ const RUN_METRICS: readonly (MetricDefinition & {
 
 const STAGE_METRICS = [
   { id: "wait-mean", name: "mean wait", unit: "ms", better: "LOWER" },
+  { id: "wait-longest", name: "longest wait", unit: "ms", better: "LOWER" },
   {
     id: "average-queue",
     name: "average queue",
@@ -290,6 +305,7 @@ function readMetrics(result: SerialResult): Record<string, number | null> {
     ...result.metrics.stages.flatMap(
       ({ stageId, wait, averageQueue, utilisation }) => [
         [`${stageId}:wait-mean`, wait.mean] as const,
+        [`${stageId}:wait-longest`, wait.maximum] as const,
         [`${stageId}:average-queue`, averageQueue] as const,
         [`${stageId}:utilisation`, utilisation] as const,
       ],

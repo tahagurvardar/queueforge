@@ -1,4 +1,5 @@
 import type {
+  ExperimentFile,
   ExperimentReport,
   ExperimentSpec,
   ReplicationResult,
@@ -58,18 +59,7 @@ export interface ExperimentView extends ExperimentSummaryView {
 export interface JobResultView {
   readonly job: JobView;
   readonly report: ExperimentReport;
-}
-
-export interface ExperimentExport {
-  readonly kind: "queueforge-experiment";
-  readonly exportVersion: 2;
-  readonly exportedAt: string;
-  readonly spec: ExperimentSpec;
-  /** Null when the experiment has no finished job. */
-  readonly result: {
-    readonly replications: readonly ReplicationResult[];
-    readonly report: ExperimentReport;
-  } | null;
+  readonly replications: readonly ReplicationResult[];
 }
 
 export interface Page<T> {
@@ -171,7 +161,7 @@ export class QueueForgeClient {
     return this.request("DELETE", `/v1/experiments/${encodeURIComponent(id)}`);
   }
 
-  public exportExperiment(id: string): Promise<ExperimentExport> {
+  public exportExperiment(id: string): Promise<ExperimentFile> {
     return this.request(
       "GET",
       `/v1/experiments/${encodeURIComponent(id)}/export`,

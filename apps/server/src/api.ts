@@ -7,19 +7,21 @@ import {
 } from "node:http";
 
 import type {
-  ExperimentExport,
+  JobResultView,
   Readiness,
   ServiceInfo,
 } from "@queueforge/api-client";
 import {
   ConfigurationError,
-  digest,
+  EXPORT_VERSION,
+  ExportFileError,
   parseExperimentSpec,
+  parseExportFile,
   parseSerialScenario,
   SERIAL_ENGINE_VERSION,
-  summariseExperiment,
+  type ExperimentFile,
+  type ExperimentResult,
   type ExperimentSpec,
-  type ReplicationResult,
 } from "@queueforge/sim-core";
 
 import { isLoopback, type ServerConfig } from "./config.js";
@@ -116,8 +118,7 @@ export function experimentWork(spec: ExperimentSpec): number {
   );
 }
 
-function readSpec(input: unknown, config: ServerConfig): ExperimentSpec {
-  const spec = parseExperimentSpec(input);
+function assertAffordable(spec: ExperimentSpec, config: ServerConfig): void {
   const work = experimentWork(spec);
   if (work > config.maxWork) {
     throw new HttpError(
@@ -126,67 +127,24 @@ function readSpec(input: unknown, config: ServerConfig): ExperimentSpec {
       `The experiment needs ${work} work units and the limit is ${config.maxWork}. Reduce replications, variants or entities.`,
     );
   }
+}
+
+function readSpec(input: unknown, config: ServerConfig): ExperimentSpec {
+  const spec = parseExperimentSpec(input);
+  assertAffordable(spec, config);
   return spec;
 }
 
-/**
- * The report is recomputed from the replications, so an import cannot carry a
- * report that its own data does not support. Whether the replications are
- * genuine can only be shown by running the experiment again, so the job is
- * marked as imported.
- */
 function readImport(
   body: Readonly<Record<string, unknown>>,
   config: ServerConfig,
-): {
-  readonly spec: ExperimentSpec;
-  readonly result: ExperimentExport["result"];
-} {
-  requireFields(body, "kind", "exportVersion", "exportedAt", "spec", "result");
-  if (body.kind !== "queueforge-experiment" || body.exportVersion !== 2) {
-    throw invalid(
-      "Only QueueForge experiment exports, version 2, are supported.",
-    );
+): { readonly spec: ExperimentSpec; readonly result: ExperimentResult | null } {
+  const file = parseExportFile(body);
+  if (file.kind !== "queueforge-experiment") {
+    throw invalid("Only experiment files can be imported here.");
   }
-  const spec = readSpec(body.spec, config);
-  if (body.result === null) {
-    return { spec, result: null };
-  }
-  const { replications, report } = (body.result ?? {}) as {
-    replications?: unknown;
-    report?: { engineVersion?: unknown };
-  };
-  if (report?.engineVersion !== SERIAL_ENGINE_VERSION) {
-    throw new HttpError(
-      422,
-      "UNSUPPORTED_VERSION",
-      `Results must come from engine ${SERIAL_ENGINE_VERSION}.`,
-    );
-  }
-  try {
-    if (
-      !Array.isArray(replications) ||
-      replications.length !== spec.replications
-    ) {
-      throw new Error("Replications are missing.");
-    }
-    const results = replications as ReplicationResult[];
-    const isPlausible = results.every(
-      ({ index, seed, runs }, position) =>
-        index === position &&
-        seed === digest({ experimentSeed: spec.seed, replication: index }) &&
-        runs.length === spec.variants.length,
-    );
-    const recomputed = summariseExperiment(spec, results);
-    if (!isPlausible || digest(recomputed) !== digest(report)) {
-      throw new Error("The report does not match its replications.");
-    }
-    return { spec, result: { replications: results, report: recomputed } };
-  } catch (error) {
-    throw invalid(
-      `result: ${error instanceof Error ? error.message : "unreadable"}`,
-    );
-  }
+  assertAffordable(file.spec, config);
+  return file;
 }
 
 type Handler = (context: Context) => Promise<Reply>;
@@ -284,19 +242,19 @@ export const ROUTES: Readonly<Record<string, Handler>> = {
   },
 
   "GET /v1/experiments/:id/export": async ({ store, id }) => {
-    const { spec, latestJob } = await store.getExperiment(id);
-    const report =
-      latestJob === null ? null : await store.getReport(latestJob.id);
+    const { spec } = await store.getExperiment(id);
+    const jobId = await store.findFinishedJob(id);
+    const report = jobId === null ? null : await store.getReport(jobId);
     return ok({
       kind: "queueforge-experiment",
-      exportVersion: 2,
+      exportVersion: EXPORT_VERSION,
       exportedAt: new Date().toISOString(),
       spec,
       result:
-        latestJob === null || report === null
+        jobId === null || report === null
           ? null
-          : { replications: await store.getReplications(latestJob.id), report },
-    } satisfies ExperimentExport);
+          : { replications: await store.getReplications(jobId), report },
+    } satisfies ExperimentFile);
   },
 
   "POST /v1/imports": async ({ store, config, body }) => {
@@ -347,7 +305,11 @@ export const ROUTES: Readonly<Record<string, Handler>> = {
         `The job is ${job.state.toLowerCase()} and has no result.`,
       );
     }
-    return ok({ job, report });
+    return ok({
+      job,
+      report,
+      replications: await store.getReplications(id),
+    } satisfies JobResultView);
   },
 
   "GET /v1/jobs/:id/events": async ({ store, id }) =>
@@ -470,6 +432,9 @@ function toHttpError(error: unknown, requestId: string): HttpError {
   }
   if (error instanceof StoreError) {
     return new HttpError(STORE_STATUS[error.code], error.code, error.message);
+  }
+  if (error instanceof ExportFileError) {
+    return new HttpError(422, error.code, error.message);
   }
   if (error instanceof ConfigurationError) {
     return new HttpError(

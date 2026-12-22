@@ -111,6 +111,8 @@ export interface Store {
   getJob(id: string): Promise<JobView>;
   listJobs(page: PageRequest): Promise<Page<JobView>>;
   listJobEvents(id: string): Promise<readonly JobEventView[]>;
+  /** The latest job of the experiment that has a result. */
+  findFinishedJob(experimentId: string): Promise<string | null>;
   getReport(jobId: string): Promise<ExperimentReport | null>;
   getReplications(jobId: string): Promise<readonly ReplicationResult[]>;
   /** Terminal jobs stay as they are. */
@@ -447,6 +449,15 @@ export class SqliteStore implements Store {
       type,
       detail: JSON.parse(detail) as Record<string, unknown>,
     }));
+  }
+
+  public async findFinishedJob(experimentId: string): Promise<string | null> {
+    return (
+      this.get<{ id: string }>(
+        "SELECT id FROM jobs WHERE experiment_id = ? AND state = 'SUCCEEDED' ORDER BY id DESC LIMIT 1",
+        experimentId,
+      )?.id ?? null
+    );
   }
 
   public async getReport(jobId: string): Promise<ExperimentReport | null> {

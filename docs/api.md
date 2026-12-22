@@ -15,30 +15,32 @@ pnpm server        # API on http://127.0.0.1:4310 and one worker process
 
 The contract version is part of the path. Types are in `packages/api-client`.
 
-| Route                            | Purpose                                                                             |
-| -------------------------------- | ----------------------------------------------------------------------------------- |
-| `GET /health`                    | The process answers.                                                                |
-| `GET /ready`                     | The database answers. Also gives the schema version and the number of live workers. |
-| `GET /v1`                        | API version, engine version and limits.                                             |
-| `GET /v1/scenarios`              | Newest first. Query: `limit` (1-100, default 50) and `before`.                      |
-| `POST /v1/scenarios`             | Body: `scenario`.                                                                   |
-| `GET /v1/scenarios/:id`          | One scenario with its revision.                                                     |
-| `PUT /v1/scenarios/:id`          | Body: `revision`, `scenario`. An outdated revision gives 409.                       |
-| `DELETE /v1/scenarios/:id`       | Experiments keep their own copy.                                                    |
-| `GET /v1/experiments`            | History, each with its latest job. Paged like scenarios.                            |
-| `POST /v1/experiments`           | Body: `spec`. An identical specification returns the stored experiment with 200.    |
-| `GET /v1/experiments/:id`        | One experiment with its specification.                                              |
-| `DELETE /v1/experiments/:id`     | Deletes its jobs and results too. 409 while a job is active.                        |
-| `GET /v1/experiments/:id/export` | Specification, replications and report as one file.                                 |
-| `POST /v1/imports`               | Body: an exported file.                                                             |
-| `POST /v1/experiments/:id/jobs`  | Queues a job. Needs an `Idempotency-Key` header.                                    |
-| `GET /v1/jobs`                   | All jobs, newest first. Paged like scenarios.                                       |
-| `GET /v1/jobs/:id`               | State and progress.                                                                 |
-| `POST /v1/jobs/:id/cancel`       | Cancels a queued job at once and a running one shortly after.                       |
-| `GET /v1/jobs/:id/result`        | The report. 409 until the job has succeeded.                                        |
-| `GET /v1/jobs/:id/events`        | Every state change with its time.                                                   |
+| Route                            | Purpose                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET /health`                    | The process answers.                                                                 |
+| `GET /ready`                     | The database answers. Also gives the schema version and the number of live workers.  |
+| `GET /v1`                        | API version, engine version and limits.                                              |
+| `GET /v1/scenarios`              | Newest first. Query: `limit` (1-100, default 50) and `before`.                       |
+| `POST /v1/scenarios`             | Body: `scenario`.                                                                    |
+| `GET /v1/scenarios/:id`          | One scenario with its revision.                                                      |
+| `PUT /v1/scenarios/:id`          | Body: `revision`, `scenario`. An outdated revision gives 409.                        |
+| `DELETE /v1/scenarios/:id`       | Experiments keep their own copy.                                                     |
+| `GET /v1/experiments`            | History, each with its latest job. Paged like scenarios.                             |
+| `POST /v1/experiments`           | Body: `spec`. An identical specification returns the stored experiment with 200.     |
+| `GET /v1/experiments/:id`        | One experiment with its specification.                                               |
+| `DELETE /v1/experiments/:id`     | Deletes its jobs and results too. 409 while a job is active.                         |
+| `GET /v1/experiments/:id/export` | Specification, replications and report as one file.                                  |
+| `POST /v1/imports`               | Body: an exported experiment file, at most 8 MiB. Page and service share the format. |
+| `POST /v1/experiments/:id/jobs`  | Queues a job. Needs an `Idempotency-Key` header.                                     |
+| `GET /v1/jobs`                   | All jobs, newest first. Paged like scenarios.                                        |
+| `GET /v1/jobs/:id`               | State and progress.                                                                  |
+| `POST /v1/jobs/:id/cancel`       | Cancels a queued job at once and a running one shortly after.                        |
+| `GET /v1/jobs/:id/result`        | The replications and their report. 409 until the job has succeeded.                  |
+| `GET /v1/jobs/:id/events`        | Every state change with its time.                                                    |
 
-Errors have the form `{ "error": { "code", "message", "details" } }`.
+Errors have the form `{ "error": { "code", "message", "details" } }`. An import
+can fail with `INVALID_FILE` (not an export, or data that contradicts itself),
+`UNSUPPORTED_VERSION` or `INVALID_SCENARIO`.
 
 An import is recomputed from its replications, so a report cannot contradict its
 own data. That does not prove that the replications are genuine. Imported results

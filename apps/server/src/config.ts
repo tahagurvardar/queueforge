@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 
+import { MAX_EXPORT_BYTES } from "@queueforge/sim-core";
+
 export interface ServerConfig {
   readonly host: string;
   readonly port: number;
@@ -85,7 +87,7 @@ export function readConfig(
     allowedOrigins,
     maxBodyBytes: integer(
       "QUEUEFORGE_MAX_BODY_BYTES",
-      8_388_608,
+      MAX_EXPORT_BYTES,
       1_024,
       33_554_432,
     ),

@@ -149,11 +149,12 @@ describe("export and import", () => {
     const file = await finishedExport();
     const [first, ...rest] = file.result.replications;
     const changes: [unknown, string][] = [
-      [{ ...file, exportVersion: 1 }, "INVALID_REQUEST"],
-      [{ ...file, extra: 1 }, "INVALID_REQUEST"],
+      [{ ...file, exportVersion: 1 }, "UNSUPPORTED_VERSION"],
+      [{ ...file, extra: 1 }, "INVALID_SCENARIO"],
+      [{ ...file, kind: "other" }, "INVALID_FILE"],
       [
         { ...file, result: { ...file.result, replications: rest } },
-        "INVALID_REQUEST",
+        "INVALID_FILE",
       ],
       [
         {
@@ -163,7 +164,7 @@ describe("export and import", () => {
             replications: [{ ...first, seed: "forged" }, ...rest],
           },
         },
-        "INVALID_REQUEST",
+        "INVALID_FILE",
       ],
       [
         { ...file, result: { replications: "x", report: {} } },
