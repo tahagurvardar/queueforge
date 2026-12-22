@@ -99,6 +99,7 @@ describe("real processes", () => {
       QUEUEFORGE_POLL_MS: "50",
       QUEUEFORGE_BACKOFF_MS: "10",
       QUEUEFORGE_MAX_ATTEMPTS: "20",
+      QUEUEFORGE_CONCURRENCY: "1",
     });
     const { client } = await service.api();
     const specs = [0, 1, 2, 3].map((number) => ({
@@ -111,16 +112,21 @@ describe("real processes", () => {
         return (await client.submitJob(id, `crash-000${number}`)).id;
       }),
     );
-    const workers = [service.worker(), service.worker()];
-    for (let crash = 1; crash <= 4; crash += 1) {
+    // One worker with one job at a time, so a running job is certainly held by
+    // the worker that is killed next.
+    let worker = service.worker();
+    let lost = 0;
+    while (lost < 4) {
       await until(
         () => client.metrics(),
         ({ jobs: { RUNNING }, lostAttempts }) =>
-          RUNNING > 0 && lostAttempts >= crash - 1,
-        `running jobs before crash ${crash}`,
+          RUNNING > 0 && lostAttempts === lost,
+        `a running job after ${lost} lost attempts`,
       );
-      await workers.shift()?.kill();
-      workers.push(service.worker());
+      await worker.kill();
+      // No worker is left, so this cannot change. The job may just have ended.
+      lost += (await client.metrics()).jobs.RUNNING;
+      worker = service.worker();
     }
     for (const [number, jobId] of jobs.entries()) {
       await untilJob(
@@ -136,7 +142,7 @@ describe("real processes", () => {
       const direct = await runExperiment(specs[number] as ExperimentSpec);
       expect(report).toEqual(direct.report);
     }
-    expect((await client.metrics()).lostAttempts).toBeGreaterThan(0);
+    expect((await client.metrics()).lostAttempts).toBe(4);
   });
 
   it("keeps the lease while one replication outlasts it", async () => {
