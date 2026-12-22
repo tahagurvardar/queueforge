@@ -3,7 +3,8 @@ packages:
   - packages/*
 
 allowBuilds:
-  better-sqlite3: true
+  # Ships its binaries. Building it would only need a compiler for nothing.
+  better-sqlite3: false
   esbuild: true
   sharp: true
   unrs-resolver: true
