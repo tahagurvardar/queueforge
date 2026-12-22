@@ -2,7 +2,10 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
 
-const directory = fileURLToPath(new URL(".", import.meta.url));
+const directory = fileURLToPath(new URL(".", import.meta.url)).replaceAll(
+  "\\",
+  "/",
+);
 
 export default defineConfig({
   esbuild: {
@@ -17,8 +20,31 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "jsdom",
-    include: [`${directory.replaceAll("\\", "/")}test/**/*.test.{ts,tsx}`],
-    setupFiles: ["./test/setup.ts"],
+    coverage: {
+      include: ["src/**/*.{ts,tsx}"],
+      provider: "v8",
+    },
+    // Hang guard only. Coverage instrumentation can push a DOM test past 5 s.
+    testTimeout: 15_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "logic",
+          environment: "node",
+          setupFiles: ["fake-indexeddb/auto"],
+          include: [`${directory}test/**/*.test.ts`],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          include: [`${directory}test/**/*.test.tsx`],
+          setupFiles: ["./test/setup.ts"],
+        },
+      },
+    ],
   },
 });

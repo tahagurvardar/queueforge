@@ -1,38 +1,44 @@
 # Dependency audit
 
-Audit date: 2026-07-29
+Audit date: 2026-12-22. Commands: `pnpm audit --prod` and `pnpm audit`.
+
+An audit describes one day. New advisories appear after it, so CI must run the
+audit again instead of trusting this page. The previous version of this page
+said there were no production findings, which had stopped being true five months
+later.
 
 ## Production
 
-`pnpm audit --prod --audit-level low` reports no known vulnerabilities after
-two narrow workspace overrides:
+`pnpm audit --prod` reports no known vulnerabilities.
 
-- Next.js pins `postcss 8.4.31`; QueueForge resolves it to patched `8.5.23`.
-- Next.js permits `sharp ^0.34.5`; QueueForge resolves it to patched `0.35.0`.
+| Change                                  | Reason                                                            |
+| --------------------------------------- | ----------------------------------------------------------------- |
+| Next.js 16.2.12 to 16.5.3               | Clears every Next.js advisory, five of them critical              |
+| `sharp` and `postcss` overrides removed | Next.js 16.5.3 already resolves patched `sharp` and `postcss`     |
+| `nanoid`, `source-map-js`, `semver`     | Updated in the lockfile, inside the ranges their dependents allow |
 
-The exact production build and browser suites verify both resolutions. No
-unused application runtime dependency was added. `fake-indexeddb` and
-`@axe-core/playwright` remain development-only.
+One critical Next.js advisory (GHSA-p293-qw3h-jr36) allowed unauthenticated
+remote code execution on Windows-hosted servers. Development, production-start
+and Playwright servers therefore also bind to `127.0.0.1` only.
 
 ## Development
 
-The full audit reports one high-severity `brace-expansion` denial-of-service
-advisory through ESLint's `minimatch 3` toolchain. QueueForge supplies only
-repository-controlled glob patterns to ESLint, so untrusted application input
-cannot reach this path.
+`pnpm audit --audit-level high` passes. Vitest moved from 3 to 4, which drops
+the vulnerable `tinypool`, and `vite` is pinned to 7.3.8.
 
-There is no compatible direct patch in that dependency branch. A tested
-override from `brace-expansion 1` to `5.0.8` breaks `minimatch 3`'s CommonJS API
-(`expand is not a function`) and was not retained. The appropriate repair is an
-upstream ESLint dependency update, not a forced incompatible override.
+Two moderate findings remain, both in `minimatch` 10:
+
+| Advisory            | Path                                                       | Fixed in |
+| ------------------- | ---------------------------------------------------------- | -------- |
+| GHSA-g3hv-75wg-m249 | `eslint-config-next` > `eslint-import-resolver-typescript` | 11.0.1   |
+| GHSA-c859-jr93-m5j4 | `eslint-config-next` > `eslint-import-resolver-typescript` | 11.0.8   |
+
+The fix is a major version outside the range the resolver allows. ESLint only
+receives patterns from this repository, so the exposure is negligible. The
+finding stays visible in the audit output; it is not suppressed.
 
 ## Supply-chain boundary
 
-- The lockfile is installed frozen in CI.
-- Package build-script allow-list entries are explicit in
-  `pnpm-workspace.yaml`.
-- GitHub Actions use explicit major versions with read-only repository
-  permissions.
-- The Actions runner annotation about v4 actions targeting deprecated Node.js
-  20 is an upstream action-runtime notice; jobs run on the configured Node.js 24
-  project runtime and it is not a QueueForge product defect.
+- CI installs from the frozen lockfile.
+- Packages allowed to run build scripts are listed in `pnpm-workspace.yaml`.
+- No dependency override is active.

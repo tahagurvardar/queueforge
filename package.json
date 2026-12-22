@@ -21,6 +21,7 @@
     "release:check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm harness && pnpm e2e && pnpm e2e:compat && pnpm test:a11y && pnpm hygiene:check",
     "screenshots": "pnpm build && pnpm --filter @queueforge/web screenshots",
     "test": "vitest run && pnpm --filter @queueforge/web test",
+    "test:coverage": "vitest run --coverage && pnpm --filter @queueforge/web test:coverage",
     "test:a11y": "pnpm --filter @queueforge/web test:a11y",
     "test:watch": "vitest",
     "typecheck": "tsc -b && pnpm typecheck:test && pnpm --filter @queueforge/web typecheck",
@@ -34,6 +35,7 @@
     "@types/node": "^24.1.0",
     "@types/react": "19.2.8",
     "@types/react-dom": "19.2.3",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "^9.32.0",
     "eslint-config-next": "16.5.3",
     "globals": "^16.3.0",
@@ -42,6 +44,7 @@
     "tsx": "^4.20.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
-    "vitest": "^3.2.4"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   }
 }

@@ -8,6 +8,9 @@ import { buildSecurityHeaders } from "./security-headers";
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const nextConfig: NextConfig = {
+  // `next dev` would otherwise write AGENTS.md into the working tree.
+  agentRules: false,
+  poweredByHeader: false,
   async headers() {
     return [
       {
