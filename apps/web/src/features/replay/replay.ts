@@ -1,6 +1,8 @@
 import {
+  digest,
   ENGINE_VERSION,
   SCENARIO_SCHEMA_VERSION,
+  type SimulationSnapshot,
   type SimulationSummary,
 } from "@queueforge/sim-core";
 
@@ -112,10 +114,52 @@ function compareScalar(
   }
 }
 
+/**
+ * Version 1.0.0 ran both halves of a comparison under the submitted scenario,
+ * but saved each half with its own strategy. One half therefore holds a run ID
+ * that its saved configuration does not lead to.
+ */
+function hasSubmittedScenarioRunId(record: SavedRunRecord): boolean {
+  const { config, summary } = record;
+  return (
+    record.source.type === "COMPARISON" &&
+    record.engineRunId ===
+      digest({
+        engineVersion: record.engineVersion,
+        config: {
+          ...config,
+          kitchenStrategy:
+            config.kitchenStrategy === "FIFO" ? "SEPT_AGING" : "FIFO",
+        },
+        workloadDigest: summary.workloadDigest,
+        strategy: summary.strategy,
+      })
+  );
+}
+
+/** The final-state digest covers the run ID, so it is rebuilt with the saved one. */
+function finalStateDigestAs(
+  runId: string,
+  snapshot: SimulationSnapshot,
+): string {
+  const { status, simulatedAt, queues, customers, orders, resources } =
+    snapshot;
+  return digest({
+    runId,
+    status,
+    simulatedAt,
+    queues,
+    customers,
+    orders,
+    resources,
+  });
+}
+
 export function verifyReplay(
   record: SavedRunRecord,
   actual: SimulationSummary,
   currentEngineVersion = ENGINE_VERSION,
+  finalSnapshot: SimulationSnapshot | null = null,
 ): ReplayVerification {
   const eligibility = assessReplayEligibility(record, currentEngineVersion);
   if (eligibility.status !== "VERIFIED") {
@@ -175,7 +219,9 @@ export function verifyReplay(
     differences,
     "finalStateDigest",
     expected.finalStateDigest,
-    actual.finalStateDigest,
+    finalSnapshot !== null && hasSubmittedScenarioRunId(record)
+      ? finalStateDigestAs(record.engineRunId, finalSnapshot)
+      : actual.finalStateDigest,
   );
   compareScalar(
     differences,

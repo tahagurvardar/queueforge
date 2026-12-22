@@ -1,3 +1,4 @@
+import { createSimulation } from "@queueforge/sim-core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -34,6 +35,15 @@ describe("comparison Worker boundary", () => {
       expect(completed.fifo.workloadDigest).toBe(completed.workloadDigest);
       expect(completed.septAging.workloadDigest).toBe(completed.workloadDigest);
       expect(isComparisonWorkerResponse(completed)).toBe(true);
+      // Either half can be replayed from the configuration it is saved with.
+      for (const summary of [completed.fifo, completed.septAging]) {
+        expect(
+          createSimulation({
+            ...command.scenario,
+            kitchenStrategy: summary.strategy,
+          }).runToCompletion(),
+        ).toEqual(summary);
+      }
     }
     expect(
       responses.filter((response) => response.type === "COMPARISON_COMPLETED"),

@@ -2,7 +2,7 @@ import {
   DEFAULT_SCENARIO,
   PUBLIC_LIMITS,
   SCENARIO_SCHEMA_VERSION,
-  validateScenario,
+  parseNewScenario,
   type Complexity,
   type KitchenStrategy,
   type ScenarioConfig,
@@ -523,7 +523,7 @@ function buildScenario(draft: ScenarioDraft): DraftValidationResult {
   };
 
   try {
-    const scenario = validateScenario(scenarioCandidate, "public");
+    const scenario = parseNewScenario(scenarioCandidate, "public");
     return {
       valid: true,
       fieldErrors: Object.freeze({}),

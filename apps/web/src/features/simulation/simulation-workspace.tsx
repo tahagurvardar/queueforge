@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DEFAULT_SCENARIO,
+  ENGINE_VERSION,
   validateScenario,
   type ScenarioConfig,
 } from "@queueforge/sim-core";
@@ -219,9 +220,19 @@ export function SimulationWorkspace({
   const displayedReplayVerification = useMemo(
     () =>
       activeReplayRecord !== null && controller.summary !== null
-        ? verifyReplay(activeReplayRecord, controller.summary)
+        ? verifyReplay(
+            activeReplayRecord,
+            controller.summary,
+            ENGINE_VERSION,
+            controller.snapshot,
+          )
         : replayVerification,
-    [activeReplayRecord, controller.summary, replayVerification],
+    [
+      activeReplayRecord,
+      controller.snapshot,
+      controller.summary,
+      replayVerification,
+    ],
   );
   const selectedScenario =
     source === "preset" ? selectedPreset.config : customValidation.scenario;

@@ -1,9 +1,11 @@
 import {
   ENGINE_VERSION,
-  compareStrategies,
+  createSimulation,
   digest,
   generateWorkload,
   validateScenario,
+  type KitchenStrategy,
+  type SimulationSummary,
 } from "@queueforge/sim-core";
 
 import {
@@ -79,7 +81,13 @@ export function createComparisonWorkerRuntime(
       try {
         const scenario = validateScenario(command.scenario, "public");
         const workload = generateWorkload(scenario);
-        const result = compareStrategies(scenario, workload);
+        // Each run gets the configuration that its saved record will hold, so
+        // that a replay of the record derives the same run ID.
+        const run = (kitchenStrategy: KitchenStrategy): SimulationSummary =>
+          createSimulation(
+            { ...scenario, kitchenStrategy },
+            workload,
+          ).runToCompletion();
         send({
           protocolVersion: COMPARISON_PROTOCOL_VERSION,
           type: "COMPARISON_COMPLETED",
@@ -87,9 +95,9 @@ export function createComparisonWorkerRuntime(
           jobId: command.jobId,
           engineVersion: ENGINE_VERSION,
           configDigest: digest(scenario),
-          workloadDigest: result.workloadDigest,
-          fifo: result.fifo,
-          septAging: result.septAging,
+          workloadDigest: workload.digest,
+          fifo: run("FIFO"),
+          septAging: run("SEPT_AGING"),
         });
       } catch (error) {
         send({
