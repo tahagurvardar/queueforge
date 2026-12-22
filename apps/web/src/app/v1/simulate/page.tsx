@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Simulation workspace",
   description:
     "Build and run a deterministic restaurant queue scenario in a dedicated Web Worker.",
-  alternates: { canonical: canonicalUrl("/simulate") },
+  alternates: { canonical: canonicalUrl("/v1/simulate") },
 };
 
 export default async function SimulationPage({

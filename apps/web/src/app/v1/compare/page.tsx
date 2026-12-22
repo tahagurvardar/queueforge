@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Strategy comparison",
   description:
     "Compare FIFO and SEPT-with-ageing against one deterministic workload in a dedicated Worker.",
-  alternates: { canonical: canonicalUrl("/compare") },
+  alternates: { canonical: canonicalUrl("/v1/compare") },
 };
 
 export default async function ComparePage({

@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
   // `next dev` would otherwise write AGENTS.md into the working tree.
   agentRules: false,
   poweredByHeader: false,
+  env: {
+    // Matches the content security policy in security-headers.ts.
+    NEXT_PUBLIC_LOCAL_SERVICE:
+      process.env.VERCEL_ENV === undefined ? "allowed" : "blocked",
+  },
   async headers() {
     return [
       {

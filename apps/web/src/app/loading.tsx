@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 
+import { MessageScreen } from "@/components/message-screen";
+
 export default function Loading(): ReactNode {
   return (
-    <main className="container system-screen" aria-busy="true">
-      <section className="system-card">
-        <p className="eyebrow">Loading QueueForge</p>
-        <h1>Preparing the operations laboratory.</h1>
-        <p>Validated browser-local state will appear when it is ready.</p>
-      </section>
-    </main>
+    <MessageScreen title="Loading">
+      <p>The page opens in a moment.</p>
+    </MessageScreen>
   );
 }

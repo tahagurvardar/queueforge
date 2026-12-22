@@ -3,12 +3,11 @@ import type { ReactNode } from "react";
 
 import { InvalidLocalReference } from "@/components/invalid-local-reference";
 import { readLocalRecordId } from "@/config/site-url";
-import { RunDetail } from "@/features/library/run-detail";
+import { RunPage } from "@/features/library/saved-run";
 
 export const metadata: Metadata = {
-  title: "Browser-local saved run",
-  description:
-    "A QueueForge run saved only in the current browser profile. This URL does not share the record.",
+  title: "Saved run",
+  description: "A run stored in this browser. The address does not share it.",
   robots: { index: false, follow: false, nocache: true },
 };
 
@@ -21,10 +20,10 @@ export default async function RunDetailPage({
   const localRecordId = readLocalRecordId(runRecordId);
   return localRecordId === null ? (
     <InvalidLocalReference
-      message="Saved-run identifiers are generated locally and must use the expected bounded format."
+      message="The address does not contain a valid record name."
       title="This saved-run reference is not valid."
     />
   ) : (
-    <RunDetail runRecordId={localRecordId} />
+    <RunPage id={localRecordId} />
   );
 }

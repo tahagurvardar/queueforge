@@ -28,7 +28,7 @@ test("preset worker simulation retains lifecycle control and deterministic compl
   page,
 }) => {
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/simulate");
+  await page.goto("/v1/simulate");
   await expect(
     page.getByRole("heading", {
       name: "Build a scenario. Inspect every bounded projection.",
@@ -132,7 +132,7 @@ test("custom scenario remains deterministic across playback speeds", async ({
   page,
 }) => {
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/simulate");
+  await page.goto("/v1/simulate");
   await page.getByRole("button", { name: "Use custom scenario" }).click();
 
   await page.getByLabel("Scenario name", { exact: true }).fill("E2E custom");
@@ -249,7 +249,7 @@ test("invalid custom probability total never initialises and focuses the summary
   page,
 }) => {
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/simulate");
+  await page.goto("/v1/simulate");
   await page.getByRole("button", { name: "Use custom scenario" }).click();
   await page.getByLabel(/Complex share/i).fill("10");
   await page
@@ -270,7 +270,7 @@ test("Phase 3 local library, replay, comparison, and exports survive navigation"
   test.setTimeout(90_000);
   const browserErrors = collectBrowserErrors(page);
 
-  await page.goto("/simulate");
+  await page.goto("/v1/simulate");
   const savePreset = page.getByRole("button", {
     name: "Save selected preset",
   });
@@ -278,9 +278,9 @@ test("Phase 3 local library, replay, comparison, and exports survive navigation"
   await savePreset.click();
   await expect(page.getByRole("status")).toContainText("Selected preset saved");
 
-  await page.getByRole("link", { name: "Local library", exact: true }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Saved scenarios" }),
+    page.getByRole("heading", { name: "Saved records" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Steady Lunch" }),
@@ -304,7 +304,7 @@ test("Phase 3 local library, replay, comparison, and exports survive navigation"
     exportVersion: 1,
   });
 
-  await page.getByRole("link", { name: "Open in simulation" }).click();
+  await page.getByRole("link", { name: "Steady Lunch", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Use custom scenario" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -386,7 +386,7 @@ test("Phase 3 local library, replay, comparison, and exports survive navigation"
   await waitForTerminal(page);
   await expect(page.getByText(/Replay verified:/i)).toBeVisible();
 
-  await page.getByRole("link", { name: "Compare" }).click();
+  await page.goto("/v1/compare");
   const comparePreset = page.getByRole("button", {
     name: "Compare selected preset",
   });
@@ -428,12 +428,12 @@ test("Phase 3 local library, replay, comparison, and exports survive navigation"
     "Both comparison records were saved",
   );
 
-  await page.getByRole("link", { name: "Local library", exact: true }).click();
-  await expect(page.getByText("3 of 50")).toBeVisible();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByText("4 records")).toBeVisible();
   expect(browserErrors).toEqual([]);
 });
 
-test("local library explains unavailable IndexedDB without crashing", async ({
+test("the library explains unavailable IndexedDB without crashing", async ({
   page,
 }) => {
   const browserErrors = collectBrowserErrors(page);
@@ -444,11 +444,14 @@ test("local library explains unavailable IndexedDB without crashing", async ({
     });
   });
   await page.goto("/library");
-  await expect(page.locator(".error-message[role='alert']")).toContainText(
-    "does not provide IndexedDB",
-  );
   await expect(
-    page.getByText("Saved scenarios could not be read."),
+    page.getByText(/Version 1 records: .*does not provide IndexedDB/),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Version 1 records could not be read."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Version 2 records could not be read."),
   ).toBeVisible();
   expect(browserErrors).toEqual([]);
 });

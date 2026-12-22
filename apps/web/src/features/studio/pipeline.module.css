@@ -1,0 +1,212 @@
+.pipeline {
+  display: grid;
+  gap: 0.75rem;
+  grid-auto-rows: auto 1fr auto;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--narrowest) * var(--zoom, 1))), 1fr)
+  );
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stage {
+  background: var(--panel);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0;
+  /* Names, floors and counts line up across the stages. */
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  position: relative;
+}
+
+/* The line moves on to the next stage here. */
+.stage:not(:last-child)::after {
+  border-block: 0.4rem solid transparent;
+  border-left: 0.55rem solid var(--line-strong);
+  content: "";
+  position: absolute;
+  right: -0.68rem;
+  top: 50%;
+  z-index: 1;
+}
+
+.name {
+  padding: 0.7rem 0.85rem 0.35rem;
+}
+
+.name h3 {
+  font-size: var(--step-lead);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.name p {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.floor {
+  align-items: stretch;
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 9.5rem;
+  padding: 0.35rem 0.85rem;
+}
+
+/* The next one to be served stands beside the servers. */
+.lane {
+  align-content: center;
+  border-right: 2px solid var(--line-strong);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  justify-content: flex-start;
+  min-height: 7rem;
+  flex-direction: row-reverse;
+  padding-right: 0.45rem;
+}
+
+.token {
+  cursor: pointer;
+  display: block;
+  height: calc(16px * var(--zoom, 1));
+  width: calc(16px * var(--zoom, 1));
+}
+
+.waiting {
+  color: var(--waiting);
+}
+
+.busy {
+  color: var(--working);
+}
+
+.selected {
+  color: var(--ink);
+}
+
+.more {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  line-height: 16px;
+  padding-right: 0.25rem;
+}
+
+.servers {
+  align-content: center;
+  display: grid;
+  gap: 4px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows), auto);
+}
+
+.server {
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  display: flex;
+  height: calc(var(--cell) * var(--zoom, 1));
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  width: calc(var(--cell) * var(--zoom, 1));
+}
+
+.idle {
+  border-style: dashed;
+}
+
+.done {
+  background: color-mix(in srgb, var(--working) 32%, transparent);
+  bottom: 0;
+  left: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.server .token {
+  position: relative;
+}
+
+.counts {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+  padding: 0.55rem 0.85rem 0.65rem;
+}
+
+.counts div {
+  align-items: baseline;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.counts dt {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+}
+
+.counts dd {
+  font-size: var(--step-title);
+  font-stretch: 85%;
+  font-weight: 620;
+  line-height: 1.1;
+  margin: 0;
+}
+
+.legend {
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--step-small);
+  gap: 0.25rem 1.1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.legend li {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.legend svg {
+  height: 12px;
+  width: 12px;
+}
+
+@media (max-width: 40rem) {
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .floor {
+    min-height: 5.5rem;
+  }
+
+  .lane {
+    min-height: 4rem;
+  }
+
+  .stage:not(:last-child)::after {
+    border-inline: 0.4rem solid transparent;
+    border-block: 0.55rem solid var(--line-strong);
+    border-bottom: 0;
+    bottom: -0.68rem;
+    left: 1rem;
+    right: auto;
+    top: auto;
+  }
+}

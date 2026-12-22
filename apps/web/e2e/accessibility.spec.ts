@@ -48,8 +48,8 @@ test("public, validation, and not-found states have no serious accessibility vio
   await page.goto("/");
   await scanAccessibility(page, testInfo, "landing");
 
-  await page.goto("/simulate");
-  await scanAccessibility(page, testInfo, "simulator-before-initialisation");
+  await page.goto("/v1/simulate");
+  await scanAccessibility(page, testInfo, "v1-before-initialisation");
   await page.getByRole("button", { name: "Use custom scenario" }).click();
   await page.getByLabel(/Complex share/i).fill("10");
   await page
@@ -68,7 +68,7 @@ test("public, validation, and not-found states have no serious accessibility vio
 test("populated library, run, replay, and comparison states remain accessible", async ({
   page,
 }, testInfo) => {
-  await page.goto("/simulate");
+  await page.goto("/v1/simulate");
   await page.getByRole("button", { name: "Save selected preset" }).click();
   await page
     .getByRole("button", { name: "Initialise selected preset" })
@@ -89,13 +89,59 @@ test("populated library, run, replay, and comparison states remain accessible", 
   await expect(page.getByText(/Replay verified:/i)).toBeVisible();
   await scanAccessibility(page, testInfo, "verified-replay");
 
-  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await page.goto("/v1/compare");
   await page.getByRole("button", { name: "Compare selected preset" }).click();
   await expect(
     page.getByRole("heading", { name: "FIFO and SEPT-with-ageing" }),
   ).toBeVisible();
   await scanAccessibility(page, testInfo, "comparison-results");
 
-  await page.getByRole("link", { name: "Local library" }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
   await scanAccessibility(page, testInfo, "populated-library");
+});
+
+test("version 2 pages have no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/simulate?template=warehouse");
+  await page.getByRole("button", { name: "Save run" }).click();
+  await expect(page.getByText(/This run is saved/)).toBeVisible();
+  await scanAccessibility(page, testInfo, "studio");
+  await page.getByRole("tab", { name: "Events" }).click();
+  await scanAccessibility(page, testInfo, "studio-events");
+  await page.getByRole("tab", { name: "Follow one" }).click();
+  await scanAccessibility(page, testInfo, "studio-follow");
+  await page.getByRole("tab", { name: "Whole run" }).click();
+  await page.getByRole("link", { name: "Open saved run" }).click();
+  await expect(page.getByRole("heading", { name: "Result" })).toBeVisible();
+  await scanAccessibility(page, testInfo, "run");
+
+  await page.goto("/scenarios");
+  await page.getByLabel("Scenario name").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/Correct these fields/)).toBeVisible();
+  await scanAccessibility(page, testInfo, "builder-errors");
+
+  await page.goto("/experiments/new");
+  await page.getByLabel("Replications").fill("12");
+  await scanAccessibility(page, testInfo, "new-experiment");
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await page.getByRole("link", { name: "Open result" }).click();
+  await expect(
+    page.getByRole("heading", { name: "What the runs show" }),
+  ).toBeVisible();
+  await scanAccessibility(page, testInfo, "result");
+
+  for (const name of ["overview", "experiments", "jobs", "library"]) {
+    await page.goto(`/${name}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await scanAccessibility(page, testInfo, name);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/", "/simulate", "/library"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    await scanAccessibility(page, testInfo, `phone${path}`);
+  }
 });

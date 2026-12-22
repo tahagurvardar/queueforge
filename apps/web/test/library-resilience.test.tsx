@@ -10,6 +10,7 @@ import { IDBFactory } from "fake-indexeddb";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { RunnerProvider } from "../src/features/experiments/runner-provider";
 import { LibraryView } from "../src/features/library/library-view";
 import { RunDetail } from "../src/features/library/run-detail";
 import { createQuarantinedJsonExport } from "../src/features/persistence/exports";
@@ -19,8 +20,11 @@ import {
   usePersistence,
   type PersistenceContextValue,
 } from "../src/features/persistence/persistence-provider";
+import { RecordsProvider } from "../src/features/records/records-provider";
 import { RepositoryError } from "../src/features/persistence/repository";
 import fixture from "./fixtures/v1-records.json";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 let indexedDb: IDBFactory;
 let repository: IndexedDbQueueForgeRepository;
@@ -51,7 +55,9 @@ const [goodRun, otherRun] = fixture.runs;
 function mount(children: ReactNode): void {
   render(
     <PersistenceProvider repository={repository}>
-      {children}
+      <RecordsProvider>
+        <RunnerProvider>{children}</RunnerProvider>
+      </RecordsProvider>
     </PersistenceProvider>,
   );
 }
@@ -140,7 +146,9 @@ describe("saved run deletion", () => {
   it("needs confirmation and removes exactly one run", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     mount(<LibraryView />);
-    const buttons = await screen.findAllByRole("button", { name: "Delete" });
+    const buttons = await screen.findAllByRole("button", {
+      name: /^Delete run/,
+    });
     expect(buttons).toHaveLength(2);
 
     fireEvent.click(buttons[0] as HTMLElement);
@@ -149,7 +157,9 @@ describe("saved run deletion", () => {
     confirm.mockReturnValue(true);
     fireEvent.click(buttons[0] as HTMLElement);
     await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(1),
+      expect(
+        screen.getAllByRole("button", { name: /^Delete run/ }),
+      ).toHaveLength(1),
     );
     expect(await repository.listRuns()).toHaveLength(1);
   });
@@ -192,8 +202,8 @@ describe("failed refresh", () => {
     );
     mount(<LibraryView />);
     expect(
-      await screen.findByText("Saved scenarios could not be read."),
+      await screen.findByText("Version 1 records could not be read."),
     ).toBeTruthy();
-    expect(screen.queryByText(/No saved scenarios/)).toBeNull();
+    expect(screen.queryByText(/Nothing is saved/)).toBeNull();
   });
 });

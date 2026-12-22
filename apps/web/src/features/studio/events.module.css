@@ -1,0 +1,78 @@
+.filter {
+  align-items: center;
+  color: var(--ink-soft);
+  display: flex;
+  font-size: var(--step-small);
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.filter select,
+.filter input {
+  background: var(--bench);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  min-height: 2rem;
+  min-width: 0;
+  padding-inline: 0.45rem;
+}
+
+.filter input {
+  width: 6rem;
+}
+
+.none {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  margin: 0 0 0.6rem;
+}
+
+.list {
+  font-size: 0.875rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list li {
+  border-left: 3px solid var(--line);
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: 4.4rem minmax(0, 1fr);
+  padding: 0.15rem 0 0.15rem 0.55rem;
+}
+
+.list .waiting {
+  border-color: var(--waiting);
+}
+
+.list .working {
+  border-color: var(--working);
+}
+
+.list .left {
+  border-color: var(--danger);
+}
+
+.time,
+.entity {
+  background: none;
+  border: 0;
+  color: var(--ink-soft);
+  font-size: inherit;
+  min-height: 1.5rem;
+  padding: 0;
+  text-align: left;
+}
+
+button.time:hover,
+.entity:hover {
+  text-decoration: underline;
+}
+
+.entity {
+  color: var(--ink);
+  font-weight: 620;
+  min-width: 1.5rem;
+}

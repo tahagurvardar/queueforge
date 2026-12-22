@@ -1,0 +1,174 @@
+.studio {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-areas: "setup line inspector";
+  grid-template-columns: 16.5rem minmax(0, 1fr) 20.5rem;
+  padding: 0.75rem;
+}
+
+/* On a desktop the workspace fills the window and only its panels scroll. */
+@media (min-width: 75.01rem) and (min-height: 40rem) {
+  .studio {
+    height: calc(100dvh - var(--bar-height) - 1px);
+    min-height: 38rem;
+  }
+
+  .setup,
+  .line,
+  .inspector {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .line {
+    --strip-height: clamp(20px, min(6vh, 20vh / var(--stages, 3)), 72px);
+  }
+
+  /* Playback stays in reach when a long line has to scroll. */
+  .line > :last-child {
+    bottom: 0;
+    box-shadow: 0 -0.75rem var(--bench);
+    position: sticky;
+    z-index: 2;
+  }
+
+  .line > ol {
+    flex: 1 0 auto;
+  }
+}
+
+@media (min-width: 100rem) and (min-height: 60rem) {
+  .line {
+    --zoom: 1.5;
+  }
+}
+
+.setup,
+.inspector {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 0.85rem;
+}
+
+.setup {
+  grid-area: setup;
+}
+
+.setup h1 {
+  font-size: var(--step-lead);
+  margin: 0 0 0.75rem;
+}
+
+.form {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.pair {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+.stage {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.45rem 0.6rem;
+  grid-template-columns: minmax(0, 1fr) 4.4rem;
+  padding-top: 0.55rem;
+}
+
+.stage h2 {
+  font-size: var(--step-base);
+  font-stretch: 100%;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.runRow {
+  background: var(--panel);
+  bottom: -0.85rem;
+  display: grid;
+  gap: 0.45rem;
+  padding-block: 0.6rem 0.85rem;
+  position: sticky;
+}
+
+.runRow p {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  margin: 0;
+}
+
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  grid-area: line;
+  min-width: 0;
+}
+
+.title {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+  justify-content: space-between;
+  padding: 0.15rem 0.1rem 0;
+}
+
+.title h2 {
+  font-size: var(--step-title);
+  margin: 0;
+}
+
+.title p {
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.note {
+  margin: 0;
+}
+
+.inspector {
+  grid-area: inspector;
+  padding-top: 0.25rem;
+}
+
+.save {
+  border-top: 1px solid var(--line);
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+}
+
+.save p {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  margin: 0.5rem 0 0;
+}
+
+@media (max-width: 75rem) {
+  .studio {
+    grid-template-areas: "setup line" "setup inspector";
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+}
+
+@media (max-width: 52rem) {
+  .studio {
+    grid-template-areas: "setup" "line" "inspector";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .form {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+
+  .runRow {
+    align-self: end;
+    position: static;
+  }
+}

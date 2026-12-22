@@ -36,7 +36,7 @@ function assertExportSize(content: string): void {
   }
 }
 
-function safeFilenamePart(value: string): string {
+export function safeFilenamePart(value: string): string {
   const safe = value
     .normalize("NFKD")
     .toLowerCase()

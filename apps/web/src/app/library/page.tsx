@@ -5,9 +5,9 @@ import { canonicalUrl } from "@/config/site-url";
 import { LibraryView } from "@/features/library/library-view";
 
 export const metadata: Metadata = {
-  title: "Local library",
+  title: "Library",
   description:
-    "Manage QueueForge scenarios and terminal summaries stored in this browser profile.",
+    "Find, export and import scenarios, runs and experiments saved in this browser.",
   alternates: { canonical: canonicalUrl("/library") },
 };
 

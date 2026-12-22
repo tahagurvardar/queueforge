@@ -1,490 +1,671 @@
 "use client";
 
+import { serialScenarioFromV1 } from "@queueforge/sim-core";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
-import { Button, Panel, StatusBadge } from "@/components/ui";
+import {
+  Actions,
+  Button,
+  ButtonLink,
+  Empty,
+  Notice,
+  Page,
+  Section,
+  SelectField,
+  State,
+  TextField,
+} from "@/components/kit";
+import { SOURCE_NAMES } from "@/features/experiments/experiment-page";
+import { useRunner } from "@/features/experiments/runner-provider";
 import {
   createQuarantinedJsonExport,
   createRunJsonExport,
   createRunsCsvExport,
   createScenarioJsonExport,
   downloadExport,
+  type DownloadableExport,
 } from "@/features/persistence/exports";
 import { usePersistence } from "@/features/persistence/persistence-provider";
 import type {
-  QuarantinedRecord,
   SavedRunRecord,
   SavedScenarioRecord,
 } from "@/features/persistence/types";
+import {
+  confirmsRun,
+  experimentCsv,
+  experimentFile,
+  readExportFile,
+  runFile,
+  scenarioFile,
+  unreadableFile,
+} from "@/features/records/files";
+import { useRecords } from "@/features/records/records-provider";
 import { assessReplayEligibility } from "@/features/replay/replay";
+import { runInWorker } from "@/features/studio/engine-client";
+import { describeScenario, STOP_REASONS } from "@/features/studio/labels";
+import {
+  errorMessage,
+  formatDate,
+  formatDuration,
+  formatNumber,
+  MISSING,
+  plural,
+} from "@/lib/format";
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+import styles from "./library.module.css";
+
+type Kind = "Scenario" | "Run" | "Experiment";
+
+/** Runs an action and reports its outcome in the status line. */
+type Act = (done: string, action: () => unknown) => void;
+
+interface Item {
+  readonly id: string;
+  readonly kind: Kind;
+  readonly version: 1 | 2;
+  readonly name: string;
+  readonly savedAt: string;
+  readonly detail: string;
+  readonly href: string;
+  readonly actions: ReactNode;
+  readonly remove: () => Promise<void>;
 }
 
-export function sourceLabel(record: SavedRunRecord): string {
-  switch (record.source.type) {
+function Download({
+  name,
+  label = "Export JSON",
+  file,
+  act,
+}: {
+  readonly name: string;
+  readonly label?: string;
+  readonly file: () => DownloadableExport;
+  readonly act: Act;
+}): ReactNode {
+  return (
+    <Button
+      aria-label={`${label} of ${name}`}
+      onClick={() => act("The file was created.", () => downloadExport(file()))}
+    >
+      {label}
+    </Button>
+  );
+}
+
+export function sourceLabel({ source }: SavedRunRecord): string {
+  switch (source.type) {
     case "PRESET":
-      return `Preset · ${record.source.presetId}`;
+      return `from preset ${source.presetId}`;
     case "CUSTOM":
-      return "Custom scenario";
+      return "from a custom scenario";
     case "SAVED_SCENARIO":
-      return "Saved scenario";
+      return "from a saved scenario";
     case "COMPARISON":
-      return `Comparison · ${record.source.comparisonGroupId.slice(0, 8)}`;
+      return "from a comparison";
   }
 }
 
-function ScenarioCard({
+function LegacyScenarioActions({
   record,
-  onNotice,
+  act,
 }: {
   readonly record: SavedScenarioRecord;
-  readonly onNotice: (notice: string) => void;
+  readonly act: Act;
 }): ReactNode {
   const persistence = usePersistence();
-  const [renaming, setRenaming] = useState(false);
-  const [name, setName] = useState(record.config.name);
+  const records = useRecords();
+  const [name, setName] = useState<string | null>(null);
+  const current = record.config.name;
+  if (name !== null) {
+    return (
+      <form
+        className={styles.rename}
+        onSubmit={(event) => {
+          event.preventDefault();
+          act("The scenario was renamed.", async () => {
+            await persistence.renameScenario(record.id, name);
+            setName(null);
+          });
+        }}
+      >
+        <TextField
+          autoFocus
+          label="Scenario name"
+          maxLength={120}
+          onChange={(event) => setName(event.target.value)}
+          required
+          value={name}
+        />
+        <Button type="submit" variant="primary">
+          Save name
+        </Button>
+        <Button onClick={() => setName(null)}>Cancel</Button>
+      </form>
+    );
+  }
   return (
-    <article className="library-card">
-      <div className="library-card__heading">
-        <div>
-          <h3>{record.config.name}</h3>
-          <p>Updated {formatDate(record.updatedAt)}</p>
-        </div>
-        <StatusBadge status={record.config.kitchenStrategy} />
-      </div>
-      <dl className="compact-meta">
-        <div>
-          <dt>Digest</dt>
-          <dd>{record.configDigest}</dd>
-        </div>
-        <div>
-          <dt>Seed</dt>
-          <dd>{record.config.seed}</dd>
-        </div>
-        <div>
-          <dt>Resources</dt>
-          <dd>
-            {record.config.resources.orderStations}/
-            {record.config.resources.kitchenWorkers}/
-            {record.config.resources.pickupStations}
-          </dd>
-        </div>
-        <div>
-          <dt>Arrival rate</dt>
-          <dd>{record.config.arrival.ratePerHour}/simulated hour</dd>
-        </div>
-      </dl>
-      {renaming ? (
-        <form
-          className="inline-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void persistence
-              .renameScenario(record.id, name)
-              .then(() => {
-                setRenaming(false);
-                onNotice("Scenario renamed.");
-              })
-              .catch(() => undefined);
-          }}
-        >
-          <label className="field">
-            <span>Scenario name</span>
-            <input
-              maxLength={120}
-              onChange={(event) => setName(event.target.value)}
-              required
-              value={name}
-            />
-          </label>
-          <Button type="submit" variant="primary">
-            Save name
-          </Button>
-          <Button onClick={() => setRenaming(false)} type="button">
-            Cancel
-          </Button>
-        </form>
-      ) : null}
-      <div className="card-actions">
-        <Link
-          className="button button--primary"
-          href={`/simulate?scenario=${encodeURIComponent(record.id)}`}
-          prefetch={false}
-        >
-          Open in simulation
-        </Link>
-        <Link
-          className="button button--secondary"
-          href={`/compare?scenario=${encodeURIComponent(record.id)}`}
-          prefetch={false}
-        >
-          Compare
-        </Link>
-        <Button onClick={() => setRenaming(true)}>Rename</Button>
-        <Button
-          onClick={() => {
-            void persistence
-              .duplicateScenario(record.id)
-              .then(() => onNotice("Scenario duplicated."))
-              .catch(() => undefined);
-          }}
-        >
-          Duplicate
-        </Button>
-        <Button
-          onClick={() => {
-            try {
-              downloadExport(createScenarioJsonExport(record));
-              onNotice("Scenario JSON export prepared.");
-            } catch (error) {
-              onNotice(
-                error instanceof Error ? error.message : "Export failed.",
-              );
-            }
-          }}
-        >
-          Export JSON
-        </Button>
-        <Button
-          onClick={() => {
-            if (
-              window.confirm(
-                `Delete saved scenario “${record.config.name}”? Saved runs are not deleted.`,
-              )
-            ) {
-              void persistence
-                .deleteScenario(record.id)
-                .then(() => onNotice("Scenario deleted."))
-                .catch(() => undefined);
-            }
-          }}
-          variant="danger"
-        >
-          Delete
-        </Button>
-      </div>
-    </article>
+    <>
+      <Button
+        aria-label={`Convert ${current} to version 2`}
+        disabled={records.status !== "ready"}
+        onClick={() =>
+          act("A version 2 copy was saved. The original is unchanged.", () =>
+            records.save("scenarios", {
+              scenario: serialScenarioFromV1(record.config),
+            }),
+          )
+        }
+      >
+        Convert to version 2
+      </Button>
+      <ButtonLink
+        aria-label={`Compare rules with ${current}`}
+        href={`/v1/compare?scenario=${encodeURIComponent(record.id)}`}
+        prefetch={false}
+      >
+        Compare
+      </ButtonLink>
+      <Button aria-label={`Rename ${current}`} onClick={() => setName(current)}>
+        Rename
+      </Button>
+      <Button
+        aria-label={`Duplicate ${current}`}
+        onClick={() =>
+          act("The scenario was duplicated.", () =>
+            persistence.duplicateScenario(record.id),
+          )
+        }
+      >
+        Duplicate
+      </Button>
+      <Download
+        act={act}
+        file={() => createScenarioJsonExport(record)}
+        name={current}
+      />
+    </>
   );
 }
 
-function RunCard({
+function LegacyRunActions({
   record,
-  onNotice,
+  act,
 }: {
   readonly record: SavedRunRecord;
-  readonly onNotice: (notice: string) => void;
+  readonly act: Act;
 }): ReactNode {
-  const persistence = usePersistence();
-  const replay = assessReplayEligibility(record);
+  const { name } = record.config;
   return (
-    <article className="library-card">
-      <div className="library-card__heading">
-        <div>
-          <h3>{record.config.name}</h3>
-          <p>
-            {sourceLabel(record)} · saved {formatDate(record.savedAt)}
-          </p>
-        </div>
-        <StatusBadge
-          status={record.summary.isComplete ? "COMPLETED" : "PARTIAL"}
-        />
-      </div>
-      <dl className="compact-meta">
-        <div>
-          <dt>Strategy</dt>
-          <dd>{record.summary.strategy.replace("_", " + ")}</dd>
-        </div>
-        <div>
-          <dt>Termination</dt>
-          <dd>
-            {record.summary.terminationReason?.replaceAll("_", " ") ?? "none"}
-          </dd>
-        </div>
-        <div>
-          <dt>Workload</dt>
-          <dd>{record.summary.workloadDigest}</dd>
-        </div>
-        <div>
-          <dt>Throughput</dt>
-          <dd>{record.summary.metrics.throughputPerHour.toFixed(2)}/hr</dd>
-        </div>
-        <div>
-          <dt>Customer result</dt>
-          <dd>
-            {record.summary.metrics.completedCustomers} completed ·{" "}
-            {record.summary.metrics.abandonedCustomers} abandoned
-          </dd>
-        </div>
-        <div>
-          <dt>Engine</dt>
-          <dd>{record.engineVersion}</dd>
-        </div>
-      </dl>
-      <div className="card-actions">
-        <Link
-          className="button button--primary"
-          href={`/runs/${encodeURIComponent(record.id)}`}
+    <>
+      {assessReplayEligibility(record).status === "VERIFIED" ? (
+        <ButtonLink
+          aria-label={`Replay ${name}`}
+          href={`/v1/simulate?replay=${encodeURIComponent(record.id)}`}
+          prefetch={false}
         >
-          View details
-        </Link>
-        {replay.status === "VERIFIED" ? (
-          <Link
-            className="button button--secondary"
-            href={`/simulate?replay=${encodeURIComponent(record.id)}`}
-          >
-            Replay and verify
-          </Link>
-        ) : (
-          <span className="muted-note" title={replay.message}>
-            Replay unavailable · {replay.status.toLowerCase().replace("_", " ")}
-          </span>
-        )}
-        <Button
-          onClick={() => {
-            try {
-              downloadExport(createRunJsonExport(record));
-              onNotice("Run JSON export prepared.");
-            } catch (error) {
-              onNotice(
-                error instanceof Error ? error.message : "Export failed.",
-              );
-            }
-          }}
-        >
-          Export JSON
-        </Button>
-        <Button
-          onClick={() => {
-            try {
-              downloadExport(createRunsCsvExport([record]));
-              onNotice("Run CSV export prepared.");
-            } catch (error) {
-              onNotice(
-                error instanceof Error ? error.message : "Export failed.",
-              );
-            }
-          }}
-        >
-          Export CSV
-        </Button>
-        <Button
-          onClick={() => {
-            if (
-              window.confirm(`Delete saved run for “${record.config.name}”?`)
-            ) {
-              void persistence
-                .deleteRun(record.id)
-                .then(() => onNotice("Run deleted."))
-                .catch(() => undefined);
-            }
-          }}
-          variant="danger"
-        >
-          Delete
-        </Button>
-      </div>
-    </article>
+          Replay
+        </ButtonLink>
+      ) : null}
+      <Download
+        act={act}
+        file={() => createRunJsonExport(record)}
+        name={name}
+      />
+      <Download
+        act={act}
+        file={() => createRunsCsvExport([record])}
+        label="Export CSV"
+        name={name}
+      />
+    </>
   );
 }
 
-function QuarantineCard({
-  record,
-  onNotice,
-}: {
-  readonly record: QuarantinedRecord;
-  readonly onNotice: (notice: string) => void;
-}): ReactNode {
-  const persistence = usePersistence();
-  const kind = record.store === "runs" ? "run" : "scenario";
+function useItems(act: Act): readonly Item[] {
+  const records = useRecords();
+  const legacy = usePersistence();
+  const items: readonly Item[] = [
+    ...records.scenarios.map(({ id, savedAt, scenario }): Item => ({
+      id,
+      savedAt,
+      kind: "Scenario",
+      version: 2,
+      name: scenario.name,
+      detail: describeScenario(scenario),
+      href: `/simulate?saved=${id}`,
+      remove: () => records.remove("scenarios", id),
+      actions: (
+        <>
+          <ButtonLink
+            aria-label={`Edit ${scenario.name}`}
+            href={`/scenarios?saved=${id}`}
+          >
+            Edit
+          </ButtonLink>
+          <ButtonLink
+            aria-label={`New experiment with ${scenario.name}`}
+            href={`/experiments/new?saved=${id}`}
+          >
+            New experiment
+          </ButtonLink>
+          <Download
+            act={act}
+            file={() => scenarioFile(scenario)}
+            name={scenario.name}
+          />
+        </>
+      ),
+    })),
+    ...records.runs.map((record): Item => {
+      const { id, savedAt, scenario, result } = record;
+      return {
+        id,
+        savedAt,
+        kind: "Run",
+        version: 2,
+        name: scenario.name,
+        detail: `${result.stopReason === null ? "Unfinished" : STOP_REASONS[result.stopReason]}, mean lead time ${
+          result.metrics.leadTime.mean === null
+            ? MISSING
+            : formatDuration(result.metrics.leadTime.mean)
+        }`,
+        href: `/runs/${id}`,
+        remove: () => records.remove("runs", id),
+        actions: (
+          <>
+            <ButtonLink
+              aria-label={`Replay ${scenario.name}`}
+              href={`/simulate?run=${id}`}
+            >
+              Replay
+            </ButtonLink>
+            <Download
+              act={act}
+              file={() => runFile(record)}
+              name={scenario.name}
+            />
+          </>
+        ),
+      };
+    }),
+    ...records.experiments.map((record): Item => {
+      const { id, savedAt, spec, report, source } = record;
+      return {
+        id,
+        savedAt,
+        kind: "Experiment",
+        version: 2,
+        name: spec.name,
+        detail: `${plural(report.completedReplications, "replication")} of ${plural(spec.variants.length, "variant")}. ${SOURCE_NAMES[source]}`,
+        href: `/experiments/view?id=${id}`,
+        remove: () => records.remove("experiments", id),
+        actions: (
+          <>
+            <Download
+              act={act}
+              file={() => experimentFile(record)}
+              name={spec.name}
+            />
+            <Download
+              act={act}
+              file={() => experimentCsv(record)}
+              label="Export CSV"
+              name={spec.name}
+            />
+          </>
+        ),
+      };
+    }),
+    ...legacy.scenarios.map((record): Item => ({
+      id: record.id,
+      savedAt: record.updatedAt,
+      kind: "Scenario",
+      version: 1,
+      name: record.config.name,
+      detail: `${record.config.arrival.ratePerHour} customers per hour, seed ${record.config.seed}`,
+      href: `/v1/simulate?scenario=${encodeURIComponent(record.id)}`,
+      remove: () => legacy.deleteScenario(record.id),
+      actions: <LegacyScenarioActions act={act} record={record} />,
+    })),
+    ...legacy.runs.map((record): Item => ({
+      id: record.id,
+      savedAt: record.savedAt,
+      kind: "Run",
+      version: 1,
+      name: record.config.name,
+      detail: `${plural(record.summary.metrics.completedCustomers, "customer")} finished, ${formatNumber(record.summary.metrics.throughputPerHour)} per hour, engine ${record.engineVersion}, ${sourceLabel(record)}`,
+      href: `/runs/${encodeURIComponent(record.id)}`,
+      remove: () => legacy.deleteRun(record.id),
+      actions: <LegacyRunActions act={act} record={record} />,
+    })),
+  ];
+  return [...items].sort((left, right) =>
+    right.savedAt.localeCompare(left.savedAt),
+  );
+}
+
+function Unreadable({ act }: { readonly act: Act }): ReactNode {
+  const records = useRecords();
+  const legacy = usePersistence();
+  const entries = [
+    ...records.unreadable.map((record) => ({
+      key: `2:${record.store}:${record.key}`,
+      kind: record.store.slice(0, -1),
+      id: record.key,
+      newer: record.reason === "NEWER_VERSION",
+      message:
+        record.reason === "NEWER_VERSION"
+          ? "It was created by a newer QueueForge version."
+          : "Its content does not match its digest or its format.",
+      file: () => unreadableFile(record),
+      remove: () => records.remove(record.store, record.key),
+    })),
+    ...legacy.quarantined.map((record) => ({
+      key: `1:${record.store}:${String(record.key)}`,
+      kind: record.store === "runs" ? "run" : "scenario",
+      id: String(record.key),
+      newer: record.reason === "UNSUPPORTED_VERSION",
+      message: record.message,
+      file: () => createQuarantinedJsonExport(record),
+      remove: () => legacy.deleteQuarantined(record),
+    })),
+  ];
+  if (entries.length === 0) {
+    return null;
+  }
   return (
-    <article className="library-card">
-      <div className="library-card__heading">
-        <div>
-          <h3>Unreadable {kind}</h3>
-          <p>{record.message}</p>
-        </div>
-        <StatusBadge
-          status={
-            record.reason === "UNSUPPORTED_VERSION"
-              ? "NEWER VERSION"
-              : "DAMAGED"
+    <Section title="Unreadable records">
+      <p className={styles.count}>
+        These records are damaged or come from a newer version. They are kept
+        unchanged and do not affect the others.
+      </p>
+      <ul className={styles.list}>
+        {entries.map(({ key, kind, id, newer, message, file, remove }) => (
+          <li className={styles.item} key={key}>
+            <div>
+              <h3>Unreadable {kind}</h3>
+              <p>
+                {message} Record {id}
+              </p>
+              <State tone={newer ? "waiting" : "bad"}>
+                {newer ? "Newer version" : "Damaged"}
+              </State>
+            </div>
+            <Actions>
+              <Button
+                onClick={() =>
+                  act("The raw record was exported.", () =>
+                    downloadExport(file()),
+                  )
+                }
+              >
+                Export raw record
+              </Button>
+              <Button
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Delete this unreadable ${kind}? Export it first if you may need it.`,
+                    )
+                  ) {
+                    act("The unreadable record was deleted.", remove);
+                  }
+                }}
+                variant="danger"
+              >
+                Delete unreadable {kind}
+              </Button>
+            </Actions>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function ImportFile({
+  report,
+}: {
+  readonly report: (message: string, failed: boolean) => void;
+}): ReactNode {
+  const records = useRecords();
+  const runner = useRunner();
+  const router = useRouter();
+  const read = async (file: File): Promise<void> => {
+    const content = await readExportFile(file);
+    if (content.kind === "queueforge-scenario") {
+      await records.save("scenarios", { scenario: content.scenario });
+      report(`"${content.scenario.name}" was imported.`, false);
+    } else if (content.kind === "queueforge-run") {
+      const { result } = await runInWorker(content.scenario);
+      if (!confirmsRun(content, result)) {
+        throw new Error(
+          "Running its scenario again gives another result than the file contains.",
+        );
+      }
+      await records.save("runs", { scenario: content.scenario, result });
+      report(
+        `"${content.scenario.name}" was run again, gave the same result and was imported.`,
+        false,
+      );
+    } else if (content.result !== null) {
+      const { id } = await records.save("experiments", {
+        source: "IMPORTED",
+        spec: content.spec,
+        ...content.result,
+      });
+      router.push(`/experiments/view?id=${id}`);
+    } else if (
+      window.confirm(
+        `"${content.spec.name}" has not been run yet. Run it in this browser now?`,
+      )
+    ) {
+      void runner.start(content.spec).catch(() => undefined);
+      router.push("/experiments");
+    }
+  };
+  return (
+    <label className={styles.importLabel}>
+      Import file
+      <input
+        accept=".json,application/json"
+        className={styles.file}
+        disabled={records.status !== "ready"}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Choosing the same file again must also give an event.
+          event.target.value = "";
+          if (file !== undefined) {
+            read(file).catch((error: unknown) =>
+              report(`Not imported. ${errorMessage(error)}`, true),
+            );
           }
-        />
-      </div>
-      <dl className="compact-meta">
-        <div>
-          <dt>Record</dt>
-          <dd>{String(record.key)}</dd>
-        </div>
-      </dl>
-      <div className="card-actions">
-        <Button
-          onClick={() => {
-            try {
-              downloadExport(createQuarantinedJsonExport(record));
-              onNotice("Raw record export prepared.");
-            } catch (error) {
-              onNotice(
-                error instanceof Error ? error.message : "Export failed.",
-              );
-            }
-          }}
-        >
-          Export raw record
-        </Button>
-        <Button
-          onClick={() => {
-            if (
-              window.confirm(
-                `Delete this unreadable ${kind}? Export it first if you may need it.`,
-              )
-            ) {
-              void persistence
-                .deleteQuarantined(record)
-                .then(() => onNotice("Unreadable record deleted."))
-                .catch(() => undefined);
-            }
-          }}
-          variant="danger"
-        >
-          Delete unreadable {kind}
-        </Button>
-      </div>
-    </article>
+        }}
+        type="file"
+      />
+    </label>
   );
 }
 
 export function LibraryView(): ReactNode {
-  const persistence = usePersistence();
-  const [notice, setNotice] = useState("");
+  const records = useRecords();
+  const legacy = usePersistence();
+  const [message, setMessage] = useState<{
+    readonly text: string;
+    readonly failed: boolean;
+  } | null>(null);
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<Kind | "">("");
+  const [version, setVersion] = useState("");
+  const report = (text: string, failed: boolean): void =>
+    setMessage({ text, failed });
+  const act: Act = (done, action) => {
+    void (async () => {
+      try {
+        await action();
+        report(done, false);
+      } catch (error) {
+        report(errorMessage(error), true);
+      }
+    })();
+  };
+  const items = useItems(act);
+  const words = search.trim().toLowerCase().split(/\s+/);
+  const shown = items.filter(
+    (item) =>
+      (kind === "" || item.kind === kind) &&
+      (version === "" || String(item.version) === version) &&
+      words.every((word) =>
+        `${item.name} ${item.detail}`.toLowerCase().includes(word),
+      ),
+  );
+  const loading = records.status === "loading" || legacy.loading;
+  const legacyFailed = !legacy.loading && legacy.availability !== "available";
   return (
-    <main className="container workspace-shell">
-      <section className="workspace-intro">
-        <div>
-          <p className="eyebrow">Browser-local records</p>
-          <h1>Your scenarios and authoritative run summaries.</h1>
-        </div>
-        <p>
-          QueueForge stores these records only in this browser profile using
-          IndexedDB. There is no account, cloud sync, upload, or silent
-          retention cleanup. No advertisers or external services are involved.
-          Clearing browser site data removes this library. Explicit downloads
-          may contain the synthetic scenarios you created. Private browsing and
-          storage quotas can behave differently between browsers.
-        </p>
-      </section>
-
-      <div aria-live="polite" className="sr-status" role="status">
-        {notice || persistence.announcement}
+    <Page
+      actions={<ImportFile report={report} />}
+      intro="Scenarios, runs and experiments saved in this browser."
+      title="Library"
+    >
+      <div role="status">
+        {message === null || message.failed ? null : (
+          <Notice>
+            <p>{message.text}</p>
+          </Notice>
+        )}
       </div>
-      {persistence.error === null ? null : (
-        <div className="error-message" role="alert">
-          <div>
-            <strong>Local library notice</strong>
-            <p>{persistence.error}</p>
-          </div>
-          <Button onClick={() => void persistence.refresh()}>Retry</Button>
-        </div>
+      {message?.failed === true ? (
+        <Notice tone="bad">
+          <p>{message.text}</p>
+        </Notice>
+      ) : null}
+      {records.error === null ? null : (
+        <Notice tone="bad">
+          <p>{records.error}</p>
+          <Button onClick={() => void records.reload()}>Try again</Button>
+        </Notice>
       )}
-
-      {persistence.quarantined.length === 0 ? null : (
-        <Panel
-          eyebrow={`${persistence.quarantined.length} quarantined`}
-          title="Unreadable records"
-        >
-          <p>
-            These records are damaged or come from a newer version. They are
-            kept unchanged and do not affect the rest of the library.
-          </p>
-          <div className="library-grid">
-            {persistence.quarantined.map((record) => (
-              <QuarantineCard
-                key={`${record.store}:${String(record.key)}`}
-                onNotice={setNotice}
-                record={record}
-              />
-            ))}
-          </div>
-        </Panel>
+      {legacy.error === null ? null : (
+        <Notice tone="bad">
+          <p>Version 1 records: {legacy.error}</p>
+          <Button onClick={() => void legacy.refresh()}>Try again</Button>
+        </Notice>
       )}
-
-      <Panel
-        eyebrow={`${persistence.scenarios.length} of 30`}
-        title="Saved scenarios"
-      >
-        {persistence.loading ? (
-          <p className="empty-state">Reading browser-local scenarios…</p>
-        ) : persistence.availability !== "available" ? (
-          <p className="empty-state">Saved scenarios could not be read.</p>
-        ) : persistence.scenarios.length === 0 ? (
-          <div className="empty-state">
-            <p>No saved scenarios in this browser.</p>
-            <Link className="text-link" href="/simulate">
-              Build one in the simulation workspace
-            </Link>
-          </div>
-        ) : (
-          <div className="library-grid">
-            {persistence.scenarios.map((record) => (
-              <ScenarioCard
-                key={record.id}
-                onNotice={setNotice}
-                record={record}
-              />
-            ))}
-          </div>
-        )}
-      </Panel>
-
-      <Panel eyebrow={`${persistence.runs.length} of 50`} title="Saved runs">
-        <div className="panel-actions">
-          <Button
-            disabled={persistence.runs.length === 0}
-            onClick={() => {
-              try {
-                downloadExport(createRunsCsvExport(persistence.runs));
-                setNotice("All saved runs exported as CSV.");
-              } catch (error) {
-                setNotice(
-                  error instanceof Error ? error.message : "Export failed.",
-                );
+      <Unreadable act={act} />
+      <Section
+        actions={
+          legacy.runs.length === 0 ? undefined : (
+            <Button
+              onClick={() =>
+                act("All version 1 runs were exported.", () =>
+                  downloadExport(createRunsCsvExport(legacy.runs)),
+                )
               }
-            }}
+            >
+              Export version 1 runs as CSV
+            </Button>
+          )
+        }
+        title="Saved records"
+      >
+        <div className={styles.tools} role="search">
+          <TextField
+            label="Search"
+            onChange={(event) => setSearch(event.target.value)}
+            type="search"
+            value={search}
+          />
+          <SelectField
+            label="Kind"
+            onChange={(event) => setKind(event.target.value as Kind | "")}
+            value={kind}
           >
-            Export all runs as CSV
-          </Button>
+            <option value="">All kinds</option>
+            <option value="Scenario">Scenarios</option>
+            <option value="Run">Runs</option>
+            <option value="Experiment">Experiments</option>
+          </SelectField>
+          <SelectField
+            label="Version"
+            onChange={(event) => setVersion(event.target.value)}
+            value={version}
+          >
+            <option value="">All versions</option>
+            <option value="2">Version 2</option>
+            <option value="1">Version 1</option>
+          </SelectField>
         </div>
-        {persistence.loading ? (
-          <p className="empty-state">Reading browser-local runs…</p>
-        ) : persistence.availability !== "available" ? (
-          <p className="empty-state">Saved runs could not be read.</p>
-        ) : persistence.runs.length === 0 ? (
-          <div className="empty-state">
-            <p>No terminal run summaries have been saved.</p>
-            <Link className="text-link" href="/simulate">
-              Run a simulation
-            </Link>
-          </div>
+        {loading ? <p>Reading saved records.</p> : null}
+        {legacyFailed ? <p>Version 1 records could not be read.</p> : null}
+        {records.status === "unavailable" ? (
+          <p>Version 2 records could not be read.</p>
+        ) : null}
+        {items.length === 0 ? (
+          loading || legacyFailed || records.status !== "ready" ? null : (
+            <Empty>
+              <p>
+                Nothing is saved in this browser yet. Save a run in the studio
+                or a scenario in the builder, or import a file.
+              </p>
+              <ButtonLink href="/simulate">Open studio</ButtonLink>
+            </Empty>
+          )
         ) : (
-          <div className="library-grid">
-            {persistence.runs.map((record) => (
-              <RunCard key={record.id} onNotice={setNotice} record={record} />
-            ))}
-          </div>
+          <>
+            <p aria-live="polite" className={styles.count}>
+              {shown.length === items.length
+                ? plural(items.length, "record")
+                : `${shown.length} of ${plural(items.length, "record")}`}
+            </p>
+            {shown.length === 0 ? (
+              <p>No record matches. Change the search or the filters.</p>
+            ) : null}
+            <ul className={styles.list}>
+              {shown.map((item) => (
+                <li className={styles.item} key={`${item.kind}:${item.id}`}>
+                  <div>
+                    <h3>
+                      <Link href={item.href} prefetch={false}>
+                        {item.name}
+                      </Link>
+                      {item.version === 1 ? (
+                        <span className={styles.legacy}>Version 1</span>
+                      ) : null}
+                    </h3>
+                    <p>
+                      {item.kind}, {formatDate(item.savedAt)}. {item.detail}
+                    </p>
+                  </div>
+                  <Actions>
+                    {item.actions}
+                    <Button
+                      aria-label={`Delete ${item.kind.toLowerCase()} ${item.name}`}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Delete the ${item.kind.toLowerCase()} "${item.name}"?`,
+                          )
+                        ) {
+                          act(`"${item.name}" was deleted.`, item.remove);
+                        }
+                      }}
+                      variant="danger"
+                    >
+                      Delete
+                    </Button>
+                  </Actions>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
-      </Panel>
-
-      <footer className="workspace-footer">
-        JSON and CSV downloads are the only manual backups in v1.0.0. QueueForge
-        does not import records or transmit library contents, and the live
-        application still requires the deployed site to load.
-      </footer>
-    </main>
+        <p className={styles.storage}>
+          The records exist only in this browser profile. Clearing site data
+          deletes them, so export what you want to keep.
+        </p>
+      </Section>
+    </Page>
   );
 }

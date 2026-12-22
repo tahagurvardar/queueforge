@@ -1,5 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { ButtonLink } from "./kit";
+import { MessageScreen } from "./message-screen";
 
 export function InvalidLocalReference({
   title,
@@ -9,23 +11,18 @@ export function InvalidLocalReference({
   readonly message: string;
 }): ReactNode {
   return (
-    <main className="container system-screen">
-      <section className="system-card">
-        <p className="eyebrow">Invalid browser-local reference</p>
-        <h1>{title}</h1>
-        <p>{message}</p>
-        <p className="projection-disclaimer">
-          No local data was read, changed, or deleted.
-        </p>
-        <div className="card-actions">
-          <Link className="button button--primary" href="/library">
-            Open local library
-          </Link>
-          <Link className="button button--secondary" href="/simulate">
-            Start a new simulation
-          </Link>
-        </div>
-      </section>
-    </main>
+    <MessageScreen
+      actions={
+        <>
+          <ButtonLink href="/library" variant="primary">
+            Open library
+          </ButtonLink>
+          <ButtonLink href="/simulate">Open studio</ButtonLink>
+        </>
+      }
+      title={title}
+    >
+      <p>{message} Nothing was read or changed.</p>
+    </MessageScreen>
   );
 }

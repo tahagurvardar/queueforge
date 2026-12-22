@@ -1,0 +1,76 @@
+.columns {
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+}
+
+.select {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 560;
+  min-height: 1.5rem;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.progressCell {
+  min-width: 9rem;
+}
+
+.current {
+  background: var(--panel-raised);
+}
+
+.detail > * + * {
+  margin-top: 1rem;
+}
+
+.failure {
+  border-left: 3px solid var(--danger);
+  padding-left: 0.85rem;
+}
+
+.failure p {
+  margin: 0;
+}
+
+.failure p + p {
+  color: var(--ink-soft);
+  margin-top: 0.35rem;
+}
+
+.history {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history li {
+  border-left: 2px solid var(--line-strong);
+  display: grid;
+  gap: 0 0.85rem;
+  grid-template-columns: 5.2rem minmax(0, 1fr);
+  padding: 0.35rem 0 0.35rem 0.75rem;
+}
+
+.history time {
+  color: var(--ink-soft);
+}
+
+.detail h3 {
+  font-size: var(--step-base);
+  margin-bottom: 0.4rem;
+}
+
+@media (max-width: 68rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

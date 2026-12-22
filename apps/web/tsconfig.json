@@ -21,6 +21,7 @@
   "include": [
     ".next/types/**/*.ts",
     "e2e/**/*.ts",
+    "e2e/**/*.mts",
     "next-env.d.ts",
     "playwright.*.config.ts",
     "playwright.config.ts",

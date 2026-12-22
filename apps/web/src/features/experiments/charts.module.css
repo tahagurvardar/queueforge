@@ -1,0 +1,147 @@
+.chart {
+  display: grid;
+  gap: 0.15rem 1rem;
+  grid-template-columns: minmax(7rem, 13rem) minmax(0, 1fr) minmax(6rem, auto);
+}
+
+.name {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.reading {
+  align-self: center;
+  text-align: right;
+}
+
+.reading small {
+  color: var(--ink-soft);
+  display: block;
+  font-size: var(--step-small);
+}
+
+.plot {
+  height: 46px;
+  position: relative;
+}
+
+.plot svg {
+  height: 100%;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+
+.zero {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.grid {
+  stroke: var(--line);
+}
+
+.interval {
+  stroke: var(--working);
+  stroke-linecap: butt;
+  stroke-width: 4;
+}
+
+.muted {
+  stroke: var(--line-strong);
+}
+
+.point {
+  background: var(--ink);
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  height: 14px;
+  position: absolute;
+  top: 16px;
+  transform: translateX(-50%);
+  width: 14px;
+}
+
+.dot {
+  background: var(--working);
+  border-radius: 50%;
+  height: 7px;
+  opacity: 0.85;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 7px;
+}
+
+.mean {
+  background: var(--ink);
+  height: 34px;
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  width: 2px;
+}
+
+.band {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  height: 34px;
+  position: absolute;
+  top: 6px;
+}
+
+.axis {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  grid-column: 2;
+  height: 1.5rem;
+  position: relative;
+}
+
+.axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.axis span:first-child {
+  transform: none;
+}
+
+.axis span:last-child {
+  transform: translateX(-100%);
+}
+
+.key {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  margin: 0.75rem 0 1.1rem;
+  max-width: 90ch;
+}
+
+.row {
+  display: contents;
+}
+
+@media (max-width: 40rem) {
+  .chart {
+    display: block;
+  }
+
+  .row {
+    display: grid;
+    gap: 0 1rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-top: 0.6rem;
+  }
+
+  .plot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* On a phone every other label of a full axis would touch the next one. */
+@media (max-width: 40rem) {
+  .axis span[data-crowded]:nth-last-child(even) {
+    visibility: hidden;
+  }
+}

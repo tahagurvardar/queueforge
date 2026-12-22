@@ -36,6 +36,11 @@ export default tseslint.config(
     },
   },
   {
+    // The Next.js configuration knows only .ts and .tsx.
+    files: ["apps/web/**/*.mts"],
+    languageOptions: { parser: tseslint.parser },
+  },
+  {
     languageOptions: {
       globals: globals.node,
     },

@@ -1,0 +1,94 @@
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.inner {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2rem;
+  min-height: var(--bar-height);
+  padding-inline: var(--gutter);
+}
+
+.wordmark {
+  align-items: center;
+  display: inline-flex;
+  font-size: 1.0625rem;
+  font-stretch: 118%;
+  font-weight: 680;
+  gap: 0.55rem;
+  min-height: var(--bar-height);
+  text-decoration: none;
+}
+
+.wordmark svg {
+  height: 1.35rem;
+  width: 1.9rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.35rem;
+}
+
+.links a {
+  align-items: center;
+  border-bottom: 2px solid transparent;
+  border-top: 2px solid transparent;
+  color: var(--ink-soft);
+  display: inline-flex;
+  font-weight: 560;
+  min-height: var(--bar-height);
+  outline-offset: -2px;
+  text-decoration: none;
+}
+
+.links a:hover {
+  color: var(--ink);
+}
+
+.links a[aria-current] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+.toggle {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .inner {
+    justify-content: space-between;
+  }
+
+  .toggle {
+    background: none;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    color: var(--ink);
+    display: inline-flex;
+    font-weight: 560;
+    padding: 0.35rem 0.8rem;
+  }
+
+  .links {
+    display: none;
+    padding-bottom: 0.5rem;
+    width: 100%;
+  }
+
+  .links[data-open="true"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .links a {
+    min-height: 2.75rem;
+  }
+}

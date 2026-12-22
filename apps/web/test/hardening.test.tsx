@@ -17,9 +17,11 @@ import {
   parseAppUrl,
   readLocalRecordId,
 } from "../src/config/site-url";
+import rootPackage from "../../../package.json";
+import webPackage from "../package.json";
 import {
   buildSecurityHeaders,
-  CONTENT_SECURITY_POLICY,
+  contentSecurityPolicy,
 } from "../security-headers";
 import {
   SCREENSHOT_CLOCK_ISO,
@@ -64,8 +66,12 @@ describe("release hardening", () => {
   });
 
   it("provides compatible security headers and production-only HSTS", () => {
-    expect(CONTENT_SECURITY_POLICY).toContain("worker-src 'self' blob:");
-    expect(CONTENT_SECURITY_POLICY).not.toContain("'unsafe-eval'");
+    for (const allowLocalService of [true, false]) {
+      const policy = contentSecurityPolicy(allowLocalService);
+      expect(policy).toContain("worker-src 'self' blob:");
+      expect(policy).not.toContain("'unsafe-eval'");
+      expect(policy.includes("http://127.0.0.1:*")).toBe(allowLocalService);
+    }
     expect(
       buildSecurityHeaders("preview").some(
         (header) => header.key === "Strict-Transport-Security",
@@ -113,8 +119,11 @@ describe("release hardening", () => {
     notFound.unmount();
 
     render(<SiteNavigation />);
-    expect(screen.getByText(`v${APPLICATION_VERSION}`)).toBeTruthy();
-    expect(APPLICATION_VERSION).toBe("1.0.0");
+    expect(
+      screen.getByRole("navigation", { name: "Primary navigation" }),
+    ).toBeTruthy();
+    expect(APPLICATION_VERSION).toBe(webPackage.version);
+    expect(APPLICATION_VERSION).toBe(rootPackage.version);
     expect(ENGINE_RELEASE_VERSION).toBe("1.0.1");
   });
 

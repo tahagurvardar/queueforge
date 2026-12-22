@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { ErrorScreen } from "@/components/error-screen";
 import { SiteNavigation } from "@/components/site-navigation";
 
+import "@/styles/base.css";
+
 export default function GlobalError({
   reset,
 }: {
@@ -16,8 +18,7 @@ export default function GlobalError({
       <body>
         <SiteNavigation />
         <ErrorScreen
-          eyebrow="Fatal application fallback"
-          message="The application shell could not continue. Retry without clearing site data, or return later in the same browser profile."
+          message="The page frame itself failed. Try again. You do not need to clear site data."
           onRetry={reset}
           title="QueueForge could not start safely."
         />

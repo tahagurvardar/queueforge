@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "QueueForge deterministic operations laboratory";
+import { BrandMark } from "@/components/brand-mark";
+
+export const alt = "QueueForge: see where the queue forms, then test the fix";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -8,57 +10,36 @@ export default function OpenGraphImage(): ImageResponse {
   return new ImageResponse(
     <div
       style={{
-        background:
-          "linear-gradient(135deg, #f7f5ef 0%, #dcebe4 55%, #9ed0b9 100%)",
-        color: "#17221f",
+        background: "#20262a",
+        color: "#eef2f3",
         display: "flex",
         flexDirection: "column",
         height: "100%",
         justifyContent: "space-between",
-        padding: "74px 82px",
+        padding: "72px 80px",
         width: "100%",
       }}
     >
       <div
-        style={{
-          alignItems: "center",
-          display: "flex",
-          fontSize: 30,
-          fontWeight: 800,
-          gap: 18,
-        }}
+        style={{ alignItems: "center", display: "flex", fontSize: 40, gap: 24 }}
       >
-        <div
-          style={{
-            alignItems: "center",
-            background: "#165f4a",
-            borderRadius: 18,
-            color: "#f7f5ef",
-            display: "flex",
-            height: 74,
-            justifyContent: "center",
-            letterSpacing: "-3px",
-            width: 74,
-          }}
-        >
-          QF
-        </div>
+        <BrandMark width={95} />
         QueueForge
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
         <div
           style={{
-            fontSize: 76,
-            fontWeight: 800,
-            letterSpacing: "-4px",
-            lineHeight: 1.02,
-            maxWidth: 900,
+            display: "flex",
+            flexDirection: "column",
+            fontSize: 88,
+            lineHeight: 1.05,
           }}
         >
-          Deterministic operations, visible one event at a time.
+          <span>See where the queue forms.</span>
+          <span>Then test the fix.</span>
         </div>
-        <div style={{ color: "#365149", fontSize: 29 }}>
-          Queue simulation · Worker execution · Reproducible comparison
+        <div style={{ color: "#bac5cb", fontSize: 32 }}>
+          A queue simulator with replicated, reproducible experiments.
         </div>
       </div>
     </div>,

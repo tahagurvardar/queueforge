@@ -13,7 +13,6 @@ import type {
 import type { WorkerPort } from "../src/features/simulation/use-simulation-worker";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import HomePage from "../src/app/page";
 import { MemoryQueueForgeRepository } from "../src/features/persistence/memory-repository";
 import { PersistenceProvider } from "../src/features/persistence/persistence-provider";
 import { SimulationWorkspace } from "../src/features/simulation/simulation-workspace";
@@ -71,18 +70,6 @@ describe("web routes and workspace", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     RuntimeWorker.latest = null;
-  });
-
-  it("renders the landing route and synthetic-data boundary", () => {
-    render(<HomePage />);
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "QueueForge" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("link", { name: "Open simulation workspace" }),
-    ).toMatchObject({ href: expect.stringContaining("/simulate") });
-    expect(screen.getByText(/All data is synthetic/i)).toBeTruthy();
   });
 
   it("renders preset metadata and lifecycle-aware controls", async () => {

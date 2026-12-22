@@ -94,7 +94,7 @@ export function RunDetail({
           {state.status === "unreadable" ? <p>{state.message}</p> : null}
           <p>{message}</p>
           <Link className="text-link" href="/library">
-            Return to local library
+            Return to the library
           </Link>
         </Panel>
       </main>
@@ -107,7 +107,7 @@ export function RunDetail({
     <main className="container workspace-shell">
       <section className="workspace-intro">
         <div>
-          <p className="eyebrow">Saved authoritative output</p>
+          <p className="eyebrow">Saved with version 1</p>
           <h1>{record.config.name}</h1>
         </div>
         <div className="stack">
@@ -165,7 +165,7 @@ export function RunDetail({
           {replay.status === "VERIFIED" ? (
             <Link
               className="button button--primary"
-              href={`/simulate?replay=${encodeURIComponent(record.id)}`}
+              href={`/v1/simulate?replay=${encodeURIComponent(record.id)}`}
             >
               Replay and verify
             </Link>

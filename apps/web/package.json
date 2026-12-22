@@ -1,6 +1,6 @@
 {
   "name": "@queueforge/web",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "build": "next build",
@@ -16,6 +16,8 @@
     "typecheck": "tsc --noEmit --pretty false"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
+    "@queueforge/api-client": "workspace:*",
     "@queueforge/sim-core": "workspace:*",
     "next": "16.5.3",
     "react": "19.2.8",

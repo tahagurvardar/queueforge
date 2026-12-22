@@ -1,0 +1,57 @@
+.findings {
+  display: grid;
+  gap: 0.6rem;
+  list-style: none;
+  margin: 0;
+  max-width: 88ch;
+  padding: 0;
+}
+
+.findings li {
+  border-left: 3px solid var(--line-strong);
+  font-size: 1.0625rem;
+  padding: 0.1rem 0 0.1rem 0.85rem;
+}
+
+.findings li > span {
+  display: block;
+}
+
+.metric {
+  max-width: 20rem;
+  min-width: 14rem;
+}
+
+.limits {
+  color: var(--ink-soft);
+  margin: 0;
+  max-width: 80ch;
+  padding-left: 1.1rem;
+}
+
+.limits li + li {
+  margin-top: 0.35rem;
+}
+
+.variantNames {
+  margin: 0;
+  max-width: 80ch;
+  padding-left: 1.1rem;
+}
+
+.tableNote {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  margin: 0.75rem 0 0;
+}
+
+.difference {
+  display: inline-block;
+  min-width: 11rem;
+}
+
+.difference small {
+  color: var(--ink-soft);
+  font-size: var(--step-small);
+  margin-left: 0.5rem;
+}

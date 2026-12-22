@@ -40,7 +40,11 @@ async function freezePresentationIdentity(page: Page): Promise<void> {
   await page.emulateMedia({ reducedMotion: "reduce" });
 }
 
-async function capture(page: Page, filename: string): Promise<void> {
+async function capture(
+  page: Page,
+  filename: string,
+  fullPage: boolean,
+): Promise<void> {
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
@@ -48,14 +52,8 @@ async function capture(page: Page, filename: string): Promise<void> {
   await page.screenshot({
     animations: "disabled",
     caret: "hide",
-    fullPage: true,
+    fullPage,
     path: `${screenshotDirectory}/${filename}`,
-  });
-}
-
-async function waitForTerminal(page: Page): Promise<void> {
-  await expect(page.locator(".status-badge")).toContainText("completed", {
-    timeout: 30_000,
   });
 }
 
@@ -64,37 +62,35 @@ test("generate deterministic release screenshots", async ({ page }) => {
   await page.setViewportSize(SCREENSHOT_VIEWPORTS.desktop);
 
   await page.goto("/");
-  await capture(page, "landing.png");
+  await expect(page.getByRole("button", { name: "Play" })).toBeEnabled();
+  await capture(page, "landing.png", false);
 
-  await page.goto("/simulate");
-  await page.getByRole("button", { name: "Use custom scenario" }).click();
+  await page.goto("/simulate?template=warehouse");
+  await expect(page.getByTestId("waiting-picking")).toHaveText("18");
+  await capture(page, "studio.png", false);
+  await page.getByRole("button", { name: "Save run" }).click();
+  await expect(page.getByText(/This run is saved/)).toBeVisible();
+
+  await page.goto("/scenarios?template=manufacturing");
   await page.getByLabel("Scenario name").fill(SCREENSHOT_SCENARIO_NAME);
-  await page.getByRole("button", { name: "Save valid custom draft" }).click();
-  await page
-    .getByRole("button", { name: "Initialise custom scenario" })
-    .click();
-  await page.getByLabel("Visual playback speed").selectOption("fast");
-  await page.getByRole("button", { name: "Start" }).click();
-  await waitForTerminal(page);
-  await page.getByRole("button", { name: "Save terminal run" }).click();
-  await capture(page, "simulation-terminal.png");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/is saved in this browser/)).toBeVisible();
+  await capture(page, "scenario-builder.png", false);
 
-  await page.goto("/compare");
-  await page.getByRole("button", { name: "Compare selected preset" }).click();
+  await page.goto("/experiments/new?template=customer-service");
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await page.getByRole("link", { name: "Open result" }).click();
   await expect(
-    page.getByRole("heading", { name: "FIFO and SEPT-with-ageing" }),
+    page.getByRole("heading", { name: "What the runs show" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save both run records" }).click();
-  await capture(page, "comparison.png");
+  await capture(page, "experiment.png", false);
 
   await page.goto("/library");
-  await expect(
-    page.getByRole("heading", { name: SCREENSHOT_SCENARIO_NAME }),
-  ).toHaveCount(2);
-  await capture(page, "library.png");
+  await expect(page.getByText("3 records")).toBeVisible();
+  await capture(page, "library.png", false);
 
   await page.setViewportSize(SCREENSHOT_VIEWPORTS.mobile);
-  await page.goto("/simulate");
-  await page.getByRole("button", { name: "Use custom scenario" }).click();
-  await capture(page, "simulation-mobile.png");
+  await page.goto("/simulate?template=warehouse");
+  await expect(page.getByTestId("waiting-picking")).toHaveText("18");
+  await capture(page, "studio-mobile.png", true);
 });

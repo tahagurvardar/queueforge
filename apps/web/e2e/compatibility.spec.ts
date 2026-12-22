@@ -16,15 +16,35 @@ test("core browser capabilities remain compatible", async ({ page }) => {
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { level: 1, name: "QueueForge" }),
+    page.getByRole("heading", { level: 1, name: /See where the queue/ }),
   ).toBeVisible();
 
   const primaryNavigation = page.getByRole("navigation", {
     name: "Primary navigation",
   });
+  await expect(
+    page.getByText(/simulated in your browser right now/),
+  ).toBeVisible();
+
   await primaryNavigation
-    .getByRole("link", { name: "Simulation", exact: true })
+    .getByRole("link", { name: "Studio", exact: true })
     .click();
+  // Every browser must compute the same events as the golden file.
+  await expect(page.getByText("qf-9adc39c8b65ef0bd")).toBeVisible();
+  await page.getByRole("button", { name: "Save run" }).click();
+  await page.getByRole("link", { name: "Open saved run" }).click();
+  await page.getByRole("link", { name: "Replay in studio" }).click();
+  await expect(page.getByText(/Replay verified/)).toBeVisible();
+
+  await page.goto("/experiments/new");
+  await page.getByLabel("Replications").fill("10");
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  await page.getByRole("link", { name: "Open result" }).click();
+  await expect(
+    page.getByRole("heading", { name: "What the runs show" }),
+  ).toBeVisible();
+
+  await page.goto("/v1/simulate");
   await expect(
     page.getByRole("button", { name: "Initialise selected preset" }),
   ).toBeEnabled();
@@ -40,7 +60,9 @@ test("core browser capabilities remain compatible", async ({ page }) => {
     )
     .toBeGreaterThan(0);
 
-  await primaryNavigation.getByRole("link", { name: "Local library" }).click();
+  await primaryNavigation
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { level: 3, name: "Steady Lunch" }),
   ).toBeVisible();
@@ -50,13 +72,13 @@ test("core browser capabilities remain compatible", async ({ page }) => {
   ).toBeVisible();
 
   const downloadEvent = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export JSON" }).click();
+  await page
+    .getByRole("button", { name: "Export JSON of Steady Lunch" })
+    .click();
   const download = await downloadEvent;
   expect(download.suggestedFilename()).toMatch(/scenario\.json$/);
 
-  await primaryNavigation
-    .getByRole("link", { name: "Compare", exact: true })
-    .click();
+  await page.goto("/v1/compare");
   await page.getByRole("button", { name: "Compare selected preset" }).click();
   await expect(
     page.getByRole("heading", { name: "FIFO and SEPT-with-ageing" }),

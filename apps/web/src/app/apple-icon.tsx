@@ -1,5 +1,7 @@
 import { ImageResponse } from "next/og";
 
+import { BrandMark } from "@/components/brand-mark";
+
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
 
@@ -8,18 +10,14 @@ export default function AppleIcon(): ImageResponse {
     <div
       style={{
         alignItems: "center",
-        background: "#165f4a",
-        color: "#f7f5ef",
+        background: "#20262a",
         display: "flex",
-        fontSize: 68,
-        fontWeight: 800,
         height: "100%",
         justifyContent: "center",
-        letterSpacing: "-6px",
         width: "100%",
       }}
     >
-      QF
+      <BrandMark width={136} />
     </div>,
     size,
   );

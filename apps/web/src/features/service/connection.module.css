@@ -1,0 +1,17 @@
+.help {
+  margin-top: 1rem;
+}
+
+.form p {
+  color: var(--ink-soft);
+  margin: 0 0 0.85rem;
+  max-width: 68ch;
+}
+
+.form > div {
+  align-items: end;
+}
+
+.form > div > div {
+  width: min(100%, 17rem);
+}

@@ -72,7 +72,7 @@ test("production headers preserve Workers, local storage, and safe routing", asy
   expect(robots).toContain("noindex");
 });
 
-test("repeated route transitions clean Workers and reuse one database connection", async ({
+test("repeated route transitions clean Workers and reuse the database connections", async ({
   page,
 }) => {
   const browserErrors = collectBrowserErrors(page);
@@ -115,19 +115,22 @@ test("repeated route transitions clean Workers and reuse one database connection
     }) as IDBFactory["open"];
   });
 
-  await page.goto("/");
+  await page.goto("/v1/simulate");
+  await page.getByRole("button", { name: "Save selected preset" }).click();
+  await expect(page.getByRole("status")).toContainText("Selected preset saved");
+  await page.goto("/library");
+  const navigation = page.getByRole("navigation");
   for (let iteration = 0; iteration < 3; iteration += 1) {
-    await page.getByRole("link", { name: "Simulation", exact: true }).click();
+    await navigation.getByRole("link", { name: "Studio" }).click();
+    await expect(page.getByRole("button", { name: "Play" })).toBeEnabled();
+    await navigation.getByRole("link", { name: "Library" }).click();
+    await page.getByRole("link", { name: "Steady Lunch", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Initialise selected preset" }),
+      page.getByRole("button", { name: "Initialise custom scenario" }),
     ).toBeEnabled();
-    await page.getByRole("link", { name: "Compare", exact: true }).click();
+    await navigation.getByRole("link", { name: "Library" }).click();
     await expect(
-      page.getByRole("button", { name: "Compare selected preset" }),
-    ).toBeEnabled();
-    await page.getByRole("link", { name: "Local library" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Saved scenarios" }),
+      page.getByRole("heading", { name: "Saved records" }),
     ).toBeVisible();
   }
 
@@ -138,7 +141,8 @@ test("repeated route transitions clean Workers and reuse one database connection
     .toBe(0);
   const lifecycle = await page.evaluate(() => window.__queueForgeLifecycle);
   expect(lifecycle?.createdWorkers).toBe(6);
-  expect(lifecycle?.indexedDbOpens).toBe(1);
+  // One for the records of each version.
+  expect(lifecycle?.indexedDbOpens).toBe(2);
   expect(browserErrors).toEqual([]);
   expect(externalRequests).toEqual([]);
 });

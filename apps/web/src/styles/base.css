@@ -1,0 +1,119 @@
+/*
+ * Control rooms keep their screens grey, so that colour always means
+ * something. Here amber is work that waits and teal is work in progress.
+ */
+@font-face {
+  font-display: swap;
+  font-family: "Archivo Variable";
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2")
+    format("woff2-variations");
+}
+
+:root {
+  --bench: #20262a;
+  --panel: #2a3137;
+  --panel-raised: #353e45;
+  --line: #46515a;
+  --line-strong: #83919b;
+  --ink: #eef2f3;
+  --ink-soft: #bac5cb;
+  --plate: #dde4e7;
+  --plate-ink: #1b2125;
+  --waiting: #cf8a1c;
+  --working: #12a5b8;
+  --danger: #f39a8d;
+  --good: #92cfa2;
+  --focus: #ffffff;
+
+  --step-small: 0.8125rem;
+  --step-base: 0.9375rem;
+  --step-lead: 1.125rem;
+  --step-title: 1.5rem;
+  --step-page: 2rem;
+
+  --radius: 3px;
+  --gutter: 1rem;
+  --bar-height: 3.25rem;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bench);
+  color: var(--ink);
+  font-family: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: var(--step-base);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  margin: 0;
+  min-width: 320px;
+}
+
+h1,
+h2,
+h3 {
+  font-stretch: 112%;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  clip-path: inset(50%);
+  height: 1px;
+  left: 0;
+  overflow: hidden;
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
