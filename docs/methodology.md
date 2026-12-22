@@ -76,6 +76,12 @@ independent seeds and gives all variants the same demand in each replication.
   recorded.
 - Waits and lead times cut off by the end of a run are counted as censored. They
   are missing from the averages, which therefore read too low on unfinished runs.
+- The wait gap of a stage is the longest minus the shortest mean wait among the
+  types of work. It shows who pays for a priority rule. It is never labelled
+  better or worse, because such a rule widens the gap on purpose.
+- Averages over time (queue length, utilisation, number in the system) divide by
+  the length of the run. A change that ends the run earlier can move them even at
+  a stage that it does not touch.
 - Runs start empty. No warm-up period is removed, so results describe the whole
   shift and not a steady state.
 

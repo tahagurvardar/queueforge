@@ -5,6 +5,7 @@ import {
   SERIAL_ENGINE_VERSION,
   type SerialResult,
   type SerialScenario,
+  type SerialStageMetrics,
 } from "./serial/types.js";
 import { parseSerialScenario } from "./serial/validation.js";
 import {
@@ -260,7 +261,10 @@ const RUN_METRICS: readonly (MetricDefinition & {
 
 const STAGE_METRICS = [
   { id: "wait-mean", name: "mean wait", unit: "ms", better: "LOWER" },
+  { id: "wait-p95", name: "P95 wait", unit: "ms", better: "LOWER" },
   { id: "wait-longest", name: "longest wait", unit: "ms", better: "LOWER" },
+  // A rule that favours a type widens the gap on purpose: no better direction.
+  { id: "wait-gap", name: "wait gap between types", unit: "ms", better: null },
   {
     id: "average-queue",
     name: "average queue",
@@ -299,17 +303,28 @@ export function experimentMetrics(
   ];
 }
 
+/** Between the types with the longest and the shortest mean wait. */
+function waitGap({ waitByClass }: SerialStageMetrics): number | null {
+  const means = Object.values(waitByClass)
+    .map(({ mean }) => mean)
+    .filter((mean) => mean !== null);
+  return means.length < 2 ? null : Math.max(...means) - Math.min(...means);
+}
+
 function readMetrics(result: SerialResult): Record<string, number | null> {
   return Object.fromEntries([
     ...RUN_METRICS.map(({ id, read }) => [id, read(result)] as const),
-    ...result.metrics.stages.flatMap(
-      ({ stageId, wait, averageQueue, utilisation }) => [
+    ...result.metrics.stages.flatMap((stage) => {
+      const { stageId, wait, averageQueue, utilisation } = stage;
+      return [
         [`${stageId}:wait-mean`, wait.mean] as const,
+        [`${stageId}:wait-p95`, wait.p95] as const,
         [`${stageId}:wait-longest`, wait.maximum] as const,
+        [`${stageId}:wait-gap`, waitGap(stage)] as const,
         [`${stageId}:average-queue`, averageQueue] as const,
         [`${stageId}:utilisation`, utilisation] as const,
-      ],
-    ),
+      ];
+    }),
   ]);
 }
 

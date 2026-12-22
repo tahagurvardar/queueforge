@@ -6,6 +6,7 @@ import {
   runExperiment,
   runReplication,
   SERIAL_TEMPLATES,
+  SerialSimulation,
   summariseExperiment,
   type ExperimentSpec,
   type SerialScenario,
@@ -71,6 +72,48 @@ describe("experiments", () => {
       expect(verdict).toBe("INCONCLUSIVE");
       expect(difference).toMatchObject({ mean: 0, halfWidth: 0 });
     }
+  });
+
+  it("measures how unevenly the types wait", () => {
+    const [current] = spec().variants;
+    if (current === undefined) {
+      throw new Error("Expected a variant.");
+    }
+    const gaps = (scenario: SerialScenario): readonly unknown[] => {
+      const parsed = parseExperimentSpec(
+        spec({ variants: [{ ...current, scenario }] }),
+      );
+      const { metrics } = runReplication(parsed, 0).runs[0] ?? {};
+      const { seed } = runReplication(parsed, 0);
+      const stage = new SerialSimulation({ ...scenario, seed })
+        .run()
+        .metrics.stages.find(({ stageId }) => stageId === "resolution");
+      const means = Object.values(stage?.waitByClass ?? {}).map(
+        ({ mean }) => mean ?? Number.NaN,
+      );
+      return [
+        metrics?.["resolution:wait-gap"],
+        means.length < 2 ? null : Math.max(...means) - Math.min(...means),
+      ];
+    };
+    const [measured, expected] = gaps(support);
+    expect(measured).toBeGreaterThan(0);
+    expect(measured).toBe(expected);
+
+    // With a single type there is nobody to compare with.
+    const [only] = support.classes;
+    expect(
+      gaps({
+        ...support,
+        classes: only === undefined ? [] : [{ ...only, probability: 1 }],
+        stages: support.stages.map((stage) => ({
+          ...stage,
+          service: Object.fromEntries(
+            Object.entries(stage.service).filter(([id]) => id === only?.id),
+          ),
+        })),
+      }),
+    ).toEqual([null, null]);
   });
 
   it("does not depend on the order in which replications finish", async () => {

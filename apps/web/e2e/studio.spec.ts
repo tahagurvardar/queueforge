@@ -198,6 +198,25 @@ test("an experiment runs, survives navigation, and round-trips through a file", 
   expect(problems).toEqual([]);
 });
 
+test("a running experiment shows progress and can be cancelled", async ({
+  page,
+}) => {
+  await page.goto("/experiments/new?template=manufacturing");
+  await page.getByLabel("Replications").fill("500");
+  await page.getByRole("button", { name: "Run experiment" }).click();
+  const progress = page.getByRole("progressbar");
+  await expect
+    .poll(async () => Number(await progress.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(5);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    page.getByText(/cancelled after \d+ of 500 replications/),
+  ).toBeVisible();
+  await expect(page.getByText(/This result is not saved/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/No experiment has finished/)).toBeVisible();
+});
+
 test("version 1 links and records still work and can be converted", async ({
   page,
 }) => {
