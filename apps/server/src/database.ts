@@ -117,6 +117,31 @@ function enableWal(database: Database.Database): void {
   }
 }
 
+/** Refuses damaged files and databases of other programs. Changes nothing. */
+function assertOwnFile(database: Database.Database, path: string): void {
+  let tables: { readonly name: string }[];
+  try {
+    tables = database
+      .prepare("SELECT name FROM sqlite_schema WHERE type = 'table'")
+      .all() as { name: string }[];
+  } catch (error) {
+    if (
+      error instanceof Database.SqliteError &&
+      /^SQLITE_(NOTADB|CORRUPT)/.test(error.code)
+    ) {
+      throw new Error(
+        `${path} is damaged or is not a SQLite database. Restore a backup, or set QUEUEFORGE_DATABASE to another path. The file was not changed.`,
+      );
+    }
+    throw error;
+  }
+  if (tables.length > 0 && schemaVersion(database) === 0) {
+    throw new Error(
+      `${path} belongs to another program. Set QUEUEFORGE_DATABASE to another path. The file was not changed.`,
+    );
+  }
+}
+
 export function openDatabase(
   path: string,
   migrations: readonly Migration[] = MIGRATIONS,
@@ -124,6 +149,7 @@ export function openDatabase(
   mkdirSync(dirname(path), { recursive: true });
   const database = new Database(path, { timeout: LOCK_TIMEOUT_MS });
   try {
+    assertOwnFile(database, path);
     enableWal(database);
     database.pragma("synchronous = FULL");
     database.pragma("foreign_keys = ON");

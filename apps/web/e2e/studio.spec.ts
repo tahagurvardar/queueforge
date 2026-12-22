@@ -217,6 +217,39 @@ test("a running experiment shows progress and can be cancelled", async ({
   await expect(page.getByText(/No experiment has finished/)).toBeVisible();
 });
 
+test("names from a file are shown as text and never run", async ({ page }) => {
+  const attack = '<img src=x onerror="window.injected=1">';
+  await page.goto("/scenarios?template=restaurant");
+  await page.getByLabel("Scenario name").fill(attack);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/is saved in this browser/)).toBeVisible();
+  await page.goto("/library");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /^Export JSON/ }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^[\w.-]+$/);
+  const content = (await readFile(await download.path(), "utf8"))
+    .replaceAll("Kitchen", "<script>window.injected=2</script>")
+    .replace('"restaurant', '"other');
+  await page.getByLabel("Import file").setInputFiles({
+    name: "attack.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(content),
+  });
+  await expect(page.getByText("2 records")).toBeVisible();
+  await page.getByRole("link", { name: attack, exact: true }).first().click();
+  await expect(
+    page.getByRole("heading", { level: 2, name: attack }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 3, name: /<script>/ }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => (globalThis as { injected?: number }).injected),
+  ).toBeUndefined();
+});
+
 test("version 1 links and records still work and can be converted", async ({
   page,
 }) => {

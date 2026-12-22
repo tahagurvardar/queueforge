@@ -1,12 +1,9 @@
-import { readConfig } from "./config.js";
-import { openDatabase } from "./database.js";
 import { JobWorker } from "./job-worker.js";
 import { log } from "./log.js";
+import { openStore } from "./open-store.js";
 import { onShutdown } from "./shutdown.js";
-import { SqliteStore } from "./store.js";
 
-const config = readConfig();
-const store = new SqliteStore(openDatabase(config.databasePath));
+const { config, store } = openStore();
 const worker = new JobWorker(store, config);
 
 worker.start();

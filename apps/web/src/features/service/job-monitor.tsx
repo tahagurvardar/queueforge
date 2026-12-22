@@ -167,6 +167,34 @@ function JobDetail({
   );
 }
 
+function Activity(): ReactNode {
+  const { client } = useService();
+  const load = useCallback(
+    async () => (client === null ? null : client.metrics()),
+    [client],
+  );
+  const { data } = usePoll(client === null ? null : load, 2_000);
+  if (data === null) {
+    return null;
+  }
+  const duration = (ms: number | null): string =>
+    ms === null ? "n/a" : formatDuration(ms);
+  return (
+    <Section title="Activity">
+      <Facts
+        items={[
+          ["Waiting jobs", data.jobs.QUEUED],
+          ["Longest wait now", duration(data.oldestWaitingMs)],
+          ["Median time in queue", duration(data.recent.medianQueuedMs)],
+          ["Median time to run", duration(data.recent.medianRunMs)],
+          ["Lost attempts", data.lostAttempts],
+          ["Failed attempts", data.failedAttempts],
+        ]}
+      />
+    </Section>
+  );
+}
+
 function Jobs({
   initialJobId,
 }: {
@@ -196,6 +224,7 @@ function Jobs({
           </p>
         </Notice>
       )}
+      <Activity />
       <div className={styles.columns}>
         <Section
           actions={

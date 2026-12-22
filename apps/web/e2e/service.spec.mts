@@ -116,6 +116,9 @@ test("a job survives a crashed worker, and the monitor shows what happened", asy
   await expect(history).toContainText("Attempt 1 was lost", {
     timeout: 15_000,
   });
+  await expect(
+    page.getByText("Lost attempts", { exact: true }).locator("+ dd"),
+  ).toHaveText("1");
   await expect(history).toContainText(
     /Attempt 2 started, keeping [1-9]\d* finished replications/,
     { timeout: 15_000 },

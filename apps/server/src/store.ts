@@ -8,6 +8,7 @@ import type {
   JobView,
   Page,
   ScenarioView,
+  ServiceMetrics,
 } from "@queueforge/api-client";
 import {
   digest,
@@ -40,6 +41,17 @@ export class StoreError extends Error {
 export interface PageRequest {
   readonly limit: number;
   readonly before: string | null;
+}
+
+export interface StorageLimits {
+  readonly maxExperiments: number;
+  readonly maxJobs: number;
+}
+
+export interface SubmitLimits {
+  readonly maxAttempts: number;
+  readonly maxActiveJobs: number;
+  readonly maxJobs: number;
 }
 
 /** A claimed job. The fence identifies this claim and no later one. */
@@ -94,7 +106,7 @@ export interface Store {
       readonly replications: readonly ReplicationResult[];
       readonly report: ExperimentReport;
     } | null,
-    limit: number,
+    limits: StorageLimits,
   ): Promise<{
     readonly experiment: ExperimentView;
     readonly created: boolean;
@@ -106,7 +118,7 @@ export interface Store {
   submitJob(
     experimentId: string,
     idempotencyKey: string,
-    options: { readonly maxAttempts: number; readonly maxActiveJobs: number },
+    options: SubmitLimits,
   ): Promise<{ readonly job: JobView; readonly created: boolean }>;
   getJob(id: string): Promise<JobView>;
   listJobs(page: PageRequest): Promise<Page<JobView>>;
@@ -150,6 +162,7 @@ export interface Store {
   reportWorker(workerId: string): Promise<void>;
   removeWorker(workerId: string): Promise<void>;
   countWorkers(seenWithinMs: number): Promise<number>;
+  metrics(workerSeenWithinMs: number): Promise<ServiceMetrics>;
   schemaVersion(): Promise<number>;
   close(): void;
 }
@@ -193,6 +206,11 @@ interface ExperimentRow {
 
 const iso = (at: number): string => new Date(at).toISOString();
 
+function median(values: readonly number[]): number | null {
+  const sorted = [...values].sort((left, right) => left - right);
+  return sorted[Math.floor((sorted.length - 1) / 2)] ?? null;
+}
+
 function jobView(row: JobRow): JobView {
   return {
     id: row.id,
@@ -227,6 +245,7 @@ function scenarioView(row: ScenarioRow): ScenarioView {
 
 export class SqliteStore implements Store {
   private lastIdTime = 0;
+  private readonly statements = new Map<string, Database.Statement>();
 
   public constructor(
     private readonly database: Database.Database,
@@ -310,10 +329,13 @@ export class SqliteStore implements Store {
       readonly replications: readonly ReplicationResult[];
       readonly report: ExperimentReport;
     } | null,
-    limit: number,
+    { maxExperiments, maxJobs }: StorageLimits,
   ): Promise<{ experiment: ExperimentView; created: boolean }> {
     return this.write(() => {
-      const { experiment, created } = this.insertExperiment(spec, limit);
+      const { experiment, created } = this.insertExperiment(
+        spec,
+        maxExperiments,
+      );
       const key = `import:${digest([experiment.id, result])}`;
       if (
         result === null ||
@@ -322,6 +344,7 @@ export class SqliteStore implements Store {
       ) {
         return { experiment, created };
       }
+      this.requireRoom("jobs", maxJobs);
       const id = this.newId("job");
       const at = this.now();
       const total = result.replications.length;
@@ -386,7 +409,7 @@ export class SqliteStore implements Store {
   public async submitJob(
     experimentId: string,
     idempotencyKey: string,
-    options: { readonly maxAttempts: number; readonly maxActiveJobs: number },
+    options: SubmitLimits,
   ): Promise<{ job: JobView; created: boolean }> {
     return this.write(() => {
       const existing = this.get<JobRow>(
@@ -412,6 +435,7 @@ export class SqliteStore implements Store {
           `At most ${options.maxActiveJobs} jobs can be active. Wait for one to finish or cancel one.`,
         );
       }
+      this.requireRoom("jobs", options.maxJobs);
       const id = this.newId("job");
       const at = this.now();
       this.run(
@@ -678,6 +702,53 @@ export class SqliteStore implements Store {
     );
   }
 
+  public async metrics(workerSeenWithinMs: number): Promise<ServiceMetrics> {
+    const jobs = {
+      QUEUED: 0,
+      RUNNING: 0,
+      SUCCEEDED: 0,
+      FAILED: 0,
+      CANCELLED: 0,
+      DEAD: 0,
+    };
+    for (const { state, count } of this.all<{ state: JobState; count: number }>(
+      "SELECT state, count(*) AS count FROM jobs GROUP BY state",
+    )) {
+      jobs[state] = count;
+    }
+    const now = this.now();
+    const { ready } = this.get<{ ready: number | null }>(
+      "SELECT min(run_after) AS ready FROM jobs WHERE state = 'QUEUED' AND run_after <= ?",
+      now,
+    ) ?? { ready: null };
+    const events = (type: string): number =>
+      this.get<{ count: number }>(
+        "SELECT count(*) AS count FROM job_events WHERE type = ?",
+        type,
+      )?.count ?? 0;
+    const recent = this.all<JobRow>(
+      `SELECT * FROM jobs WHERE state = 'SUCCEEDED' AND origin = 'COMPUTED'
+       ORDER BY id DESC LIMIT 100`,
+    );
+    const durations = (
+      from: "created_at" | "started_at",
+      to: "started_at" | "finished_at",
+    ): number | null =>
+      median(recent.map((job) => (job[to] ?? 0) - (job[from] ?? 0)));
+    return {
+      jobs,
+      oldestWaitingMs: ready === null ? null : now - ready,
+      liveWorkers: await this.countWorkers(workerSeenWithinMs),
+      failedAttempts: events("ATTEMPT_FAILED"),
+      lostAttempts: events("LEASE_EXPIRED"),
+      recent: {
+        jobs: recent.length,
+        medianQueuedMs: durations("created_at", "started_at"),
+        medianRunMs: durations("started_at", "finished_at"),
+      },
+    };
+  }
+
   public async schemaVersion(): Promise<number> {
     return this.database.pragma("user_version", { simple: true }) as number;
   }
@@ -887,14 +958,19 @@ export class SqliteStore implements Store {
     return { experiment: this.experiment(id), created: true };
   }
 
-  private requireRoom(table: "scenarios" | "experiments", limit: number): void {
+  private requireRoom(
+    table: "scenarios" | "experiments" | "jobs",
+    limit: number,
+  ): void {
     const { stored } = this.get<{ stored: number }>(
       `SELECT count(*) AS stored FROM ${table}`,
     ) ?? { stored: 0 };
     if (stored >= limit) {
       throw new StoreError(
         "STORAGE_LIMIT",
-        `At most ${limit} ${table} can be stored. Delete one first.`,
+        table === "jobs"
+          ? `At most ${limit} jobs can be stored. Delete an experiment that you no longer need first.`
+          : `At most ${limit} ${table} can be stored. Delete one first.`,
       );
     }
   }
@@ -930,15 +1006,29 @@ export class SqliteStore implements Store {
     return this.database.transaction(action).immediate();
   }
 
+  /**
+   * Prepares each text once. New statements hold native memory until the
+   * garbage collector finds them, which it rarely does in an idle worker.
+   */
+  private statement(sql: string): Database.Statement {
+    const known = this.statements.get(sql);
+    if (known !== undefined) {
+      return known;
+    }
+    const prepared = this.database.prepare(sql);
+    this.statements.set(sql, prepared);
+    return prepared;
+  }
+
   private run(sql: string, ...values: unknown[]): number {
-    return this.database.prepare(sql).run(...values).changes;
+    return this.statement(sql).run(...values).changes;
   }
 
   private get<T>(sql: string, ...values: unknown[]): T | undefined {
-    return this.database.prepare(sql).get(...values) as T | undefined;
+    return this.statement(sql).get(...values) as T | undefined;
   }
 
   private all<T>(sql: string, ...values: unknown[]): T[] {
-    return this.database.prepare(sql).all(...values) as T[];
+    return this.statement(sql).all(...values) as T[];
   }
 }

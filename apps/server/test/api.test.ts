@@ -117,6 +117,28 @@ describe("contract", () => {
   });
 });
 
+describe("log", () => {
+  it("connects a request with the job that it started, and shows no content", async () => {
+    const lines: string[] = [];
+    vi.mocked(process.stdout.write).mockImplementation((chunk) => {
+      lines.push(String(chunk));
+      return true;
+    });
+    const { id } = await client.createExperiment(
+      experiment({ name: "Confidential name" }),
+    );
+    const job = await client.submitJob(id, "logged-0001");
+    await vi.waitFor(() => expect(lines).toHaveLength(2));
+    const [created, submitted] = lines.map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+    expect(created).not.toHaveProperty("job");
+    expect(submitted).toMatchObject({ event: "request", job: job.id });
+    expect(submitted?.request).toMatch(/^[0-9a-f-]{36}$/);
+    expect(lines.join("")).not.toContain("Confidential");
+  });
+});
+
 describe("export and import", () => {
   async function finishedExport() {
     const spec = experiment();

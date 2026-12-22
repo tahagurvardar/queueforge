@@ -91,6 +91,54 @@ describe("real processes", () => {
     expect(report).toEqual((await runExperiment(spec)).report);
   });
 
+  it("loses and repeats nothing while workers keep dying", async () => {
+    service = new Service({
+      QUEUEFORGE_DATABASE: directory.database,
+      QUEUEFORGE_LEASE_MS: "500",
+      QUEUEFORGE_HEARTBEAT_MS: "100",
+      QUEUEFORGE_POLL_MS: "50",
+      QUEUEFORGE_BACKOFF_MS: "10",
+      QUEUEFORGE_MAX_ATTEMPTS: "20",
+    });
+    const { client } = await service.api();
+    const specs = [0, 1, 2, 3].map((number) => ({
+      ...longSpec(60),
+      seed: `crash-${number}`,
+    }));
+    const jobs = await Promise.all(
+      specs.map(async (spec, number) => {
+        const { id } = await client.createExperiment(spec);
+        return (await client.submitJob(id, `crash-000${number}`)).id;
+      }),
+    );
+    const workers = [service.worker(), service.worker()];
+    for (let crash = 1; crash <= 4; crash += 1) {
+      await until(
+        () => client.metrics(),
+        ({ jobs: { RUNNING }, lostAttempts }) =>
+          RUNNING > 0 && lostAttempts >= crash - 1,
+        `running jobs before crash ${crash}`,
+      );
+      await workers.shift()?.kill();
+      workers.push(service.worker());
+    }
+    for (const [number, jobId] of jobs.entries()) {
+      await untilJob(
+        client,
+        jobId,
+        ({ state }) => state === "SUCCEEDED",
+        `success of job ${number}`,
+      );
+      const { report, replications } = await client.getResult(jobId);
+      expect(replications.map(({ index }) => index)).toEqual(
+        Array.from({ length: 60 }, (_, index) => index),
+      );
+      const direct = await runExperiment(specs[number] as ExperimentSpec);
+      expect(report).toEqual(direct.report);
+    }
+    expect((await client.metrics()).lostAttempts).toBeGreaterThan(0);
+  });
+
   it("keeps the lease while one replication outlasts it", async () => {
     const { client } = await service.api();
     const heavy = {

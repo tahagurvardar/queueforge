@@ -3,6 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "scripts": {
+    "bench": "node bench/browser.mts",
     "build": "next build",
     "dev": "next dev --hostname 127.0.0.1",
     "e2e": "playwright test",

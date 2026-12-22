@@ -9,6 +9,8 @@
   },
   "scripts": {
     "bench": "pnpm --filter @queueforge/sim-testkit bench",
+    "bench:browser": "pnpm --filter @queueforge/web bench",
+    "bench:service": "pnpm --filter @queueforge/server bench",
     "build": "pnpm -r build",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "dev": "pnpm --filter @queueforge/sim-core build && pnpm --filter @queueforge/web dev",
@@ -18,7 +20,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "harness": "pnpm --filter @queueforge/sim-testkit harness",
-    "hygiene:check": "node scripts/check-tracked-files.mjs",
+    "hygiene:check": "node scripts/check-tracked-files.mjs --history",
     "lint": "eslint .",
     "release:check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm harness && pnpm e2e && pnpm e2e:compat && pnpm e2e:server && pnpm test:a11y && pnpm hygiene:check",
     "screenshots": "pnpm build && pnpm --filter @queueforge/web screenshots",

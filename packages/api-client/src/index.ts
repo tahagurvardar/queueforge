@@ -85,6 +85,22 @@ export interface Readiness {
   readonly liveWorkers: number;
 }
 
+export interface ServiceMetrics {
+  readonly jobs: Readonly<Record<JobState, number>>;
+  /** How long the job at the front of the queue has been ready to run. */
+  readonly oldestWaitingMs: number | null;
+  readonly liveWorkers: number;
+  /** Attempts that ended with an error, and attempts whose worker was lost. */
+  readonly failedAttempts: number;
+  readonly lostAttempts: number;
+  /** The latest jobs that the service computed to the end, at most 100. */
+  readonly recent: {
+    readonly jobs: number;
+    readonly medianQueuedMs: number | null;
+    readonly medianRunMs: number | null;
+  };
+}
+
 export class ApiError extends Error {
   public constructor(
     public readonly status: number,
@@ -114,6 +130,10 @@ export class QueueForgeClient {
 
   public ready(): Promise<Readiness> {
     return this.request("GET", "/ready");
+  }
+
+  public metrics(): Promise<ServiceMetrics> {
+    return this.request("GET", "/v1/metrics");
   }
 
   public listScenarios(options?: PageOptions): Promise<Page<ScenarioView>> {

@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 
@@ -7,6 +8,7 @@ import {
   summariseExperiment,
   type ExperimentSpec,
 } from "@queueforge/sim-core";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MIGRATIONS, openDatabase, schemaVersion } from "../src/database.js";
@@ -15,7 +17,7 @@ import { experiment, template, temporaryDirectory } from "./fixtures.js";
 
 const LEASE = 1_000;
 const RETRY = { backoffMs: 100, maxBackoffMs: 250 };
-const SUBMIT = { maxAttempts: 3, maxActiveJobs: 5 };
+const SUBMIT = { maxAttempts: 3, maxActiveJobs: 5, maxJobs: 100 };
 
 let directory: ReturnType<typeof temporaryDirectory>;
 let now: number;
@@ -101,6 +103,81 @@ describe("submission", () => {
       store.createExperiment(experiment({ name: "Other" }), 1),
     ).rejects.toMatchObject({ code: "STORAGE_LIMIT" });
     expect((await store.createExperiment(spec, 1)).created).toBe(false);
+  });
+});
+
+describe("metrics", () => {
+  it("counts jobs, waiting time and lost attempts", async () => {
+    expect(await store.metrics(LEASE)).toMatchObject({
+      jobs: { QUEUED: 0, SUCCEEDED: 0 },
+      oldestWaitingMs: null,
+      liveWorkers: 0,
+      recent: { jobs: 0, medianQueuedMs: null, medianRunMs: null },
+    });
+    const jobId = await submit();
+    now += 400;
+    expect((await store.metrics(LEASE)).oldestWaitingMs).toBe(400);
+    const held = await claim();
+    now += LEASE;
+    await store.recoverExpired(RETRY);
+    now += RETRY.backoffMs;
+    const next = await claim(other, "w2");
+    await runAll(other, next);
+    now += 50;
+    await other.completeJob(jobId, next.fence, await report(jobId));
+    await submit("key-00000002");
+    await store.reportWorker("w2");
+    expect(held.jobId).toBe(jobId);
+    expect(await store.metrics(LEASE)).toEqual({
+      jobs: {
+        QUEUED: 1,
+        RUNNING: 0,
+        SUCCEEDED: 1,
+        FAILED: 0,
+        CANCELLED: 0,
+        DEAD: 0,
+      },
+      oldestWaitingMs: 0,
+      liveWorkers: 1,
+      failedAttempts: 0,
+      lostAttempts: 1,
+      recent: {
+        jobs: 1,
+        medianQueuedMs: 400,
+        medianRunMs: LEASE + RETRY.backoffMs + 50,
+      },
+    });
+  });
+});
+
+describe("storage", () => {
+  it("stops storing jobs at the limit, but repeats a known key", async () => {
+    const { experiment: created } = await store.createExperiment(spec, 100);
+    const limits = { ...SUBMIT, maxJobs: 1 };
+    const { job } = await store.submitJob(created.id, "key-00000001", limits);
+    await store.requestCancel(job.id);
+    await expect(
+      store.submitJob(created.id, "key-00000002", limits),
+    ).rejects.toMatchObject({ code: "STORAGE_LIMIT" });
+    await expect(
+      store.submitJob(created.id, "key-00000001", limits),
+    ).resolves.toMatchObject({ created: false });
+  });
+
+  it("refuses damaged and foreign files without changing them", () => {
+    const damaged = join(directory.path, "damaged.db");
+    writeFileSync(damaged, "This is not a database. ".repeat(100));
+    const before = readFileSync(damaged);
+    expect(() => openDatabase(damaged)).toThrow(/damaged or is not a SQLite/);
+    expect(readFileSync(damaged)).toEqual(before);
+
+    const foreign = join(directory.path, "foreign.db");
+    const database = new Database(foreign);
+    database.exec("CREATE TABLE theirs (value TEXT)");
+    database.close();
+    const original = readFileSync(foreign);
+    expect(() => openDatabase(foreign)).toThrow(/belongs to another program/);
+    expect(readFileSync(foreign)).toEqual(original);
   });
 });
 

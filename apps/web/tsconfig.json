@@ -20,6 +20,7 @@
   },
   "include": [
     ".next/types/**/*.ts",
+    "bench/**/*.mts",
     "e2e/**/*.ts",
     "e2e/**/*.mts",
     "next-env.d.ts",

@@ -12,6 +12,8 @@ export interface ServerConfig {
   readonly maxActiveJobs: number;
   readonly maxExperiments: number;
   readonly maxScenarios: number;
+  /** Finished jobs count too, because their results stay stored. */
+  readonly maxJobs: number;
   /** Replications x sum over variants of entities x stages. */
   readonly maxWork: number;
   readonly maxAttempts: number;
@@ -94,6 +96,7 @@ export function readConfig(
     maxActiveJobs: integer("QUEUEFORGE_MAX_ACTIVE_JOBS", 20, 1, 1_000),
     maxExperiments: integer("QUEUEFORGE_MAX_EXPERIMENTS", 500, 1, 10_000),
     maxScenarios: integer("QUEUEFORGE_MAX_SCENARIOS", 500, 1, 10_000),
+    maxJobs: integer("QUEUEFORGE_MAX_JOBS", 2_000, 1, 100_000),
     maxWork: integer("QUEUEFORGE_MAX_WORK", 10_000_000, 1, 1_000_000_000),
     maxAttempts: integer("QUEUEFORGE_MAX_ATTEMPTS", 3, 1, 20),
     concurrency: integer("QUEUEFORGE_CONCURRENCY", 2, 1, 16),

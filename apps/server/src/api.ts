@@ -39,6 +39,10 @@ class HttpError extends Error {
   }
 }
 
+/** A worker counts as alive a little longer than it takes to report again. */
+const workerSeenWithin = ({ heartbeatMs, pollMs }: ServerConfig): number =>
+  Math.max(heartbeatMs, pollMs) * 4;
+
 const STORE_STATUS = {
   NOT_FOUND: 404,
   REVISION_CONFLICT: 409,
@@ -52,6 +56,8 @@ const STORE_STATUS = {
 interface Reply {
   readonly status: number;
   readonly body?: unknown;
+  /** Written to the log, where it connects the request to the worker's lines. */
+  readonly job?: string;
 }
 
 interface Context {
@@ -158,9 +164,7 @@ export const ROUTES: Readonly<Record<string, Handler>> = {
       return ok({
         status: "ready",
         schemaVersion: await store.schemaVersion(),
-        liveWorkers: await store.countWorkers(
-          Math.max(config.heartbeatMs, config.pollMs) * 4,
-        ),
+        liveWorkers: await store.countWorkers(workerSeenWithin(config)),
       } satisfies Readiness);
     } catch {
       return {
@@ -184,6 +188,9 @@ export const ROUTES: Readonly<Record<string, Handler>> = {
         maxWork: config.maxWork,
       },
     } satisfies ServiceInfo),
+
+  "GET /v1/metrics": async ({ store, config }) =>
+    ok(await store.metrics(workerSeenWithin(config))),
 
   "GET /v1/scenarios": async ({ store, query }) =>
     ok(await store.listScenarios(readPage(query))),
@@ -262,7 +269,7 @@ export const ROUTES: Readonly<Record<string, Handler>> = {
     const { experiment, created } = await store.importExperiment(
       spec,
       result,
-      config.maxExperiments,
+      config,
     );
     return ok(experiment, created);
   },
@@ -282,7 +289,7 @@ export const ROUTES: Readonly<Record<string, Handler>> = {
       );
     }
     const { job, created } = await store.submitJob(id, key, config);
-    return { status: created ? 202 : 200, body: job };
+    return { status: created ? 202 : 200, body: job, job: job.id };
   },
 
   "GET /v1/jobs": async ({ store, query }) =>
@@ -292,7 +299,7 @@ export const ROUTES: Readonly<Record<string, Handler>> = {
 
   "POST /v1/jobs/:id/cancel": async ({ store, id, body }) => {
     requireFields(body);
-    return ok(await store.requestCancel(id));
+    return { ...ok(await store.requestCancel(id)), job: id };
   },
 
   "GET /v1/jobs/:id/result": async ({ store, id }) => {
@@ -512,6 +519,7 @@ export function createApi(store: Store, config: ServerConfig): Server {
           path: (request.url ?? "").split("?")[0]?.slice(0, 200) ?? "",
           status: reply.status,
           ms: Math.round(performance.now() - startedAt),
+          ...(reply.job === undefined ? {} : { job: reply.job }),
         });
       });
   });

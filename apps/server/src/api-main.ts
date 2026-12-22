@@ -1,14 +1,11 @@
 import type { AddressInfo } from "node:net";
 
 import { createApi } from "./api.js";
-import { readConfig } from "./config.js";
-import { openDatabase } from "./database.js";
 import { log } from "./log.js";
+import { openStore } from "./open-store.js";
 import { onShutdown } from "./shutdown.js";
-import { SqliteStore } from "./store.js";
 
-const config = readConfig();
-const store = new SqliteStore(openDatabase(config.databasePath));
+const { config, store } = openStore();
 const server = createApi(store, config);
 
 server.on("error", (error) => {
