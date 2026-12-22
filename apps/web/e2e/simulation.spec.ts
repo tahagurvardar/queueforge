@@ -146,6 +146,8 @@ test("custom scenario remains deterministic across playback speeds", async ({
   const initialiseCustom = page.getByRole("button", {
     name: "Initialise custom scenario",
   });
+  // Enter is ignored by a disabled button, so wait for the Worker to be ready.
+  await expect(initialiseCustom).toBeEnabled();
   await initialiseCustom.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("active-source")).toHaveText("Custom");

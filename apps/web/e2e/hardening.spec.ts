@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { E2E_ORIGIN } from "../playwright.shared";
+
 declare global {
   interface Window {
     __queueForgeLifecycle?: {
@@ -27,7 +29,7 @@ function collectExternalRequests(page: Page): string[] {
     const url = new URL(request.url());
     if (
       ["http:", "https:"].includes(url.protocol) &&
-      url.origin !== "http://127.0.0.1:3100"
+      url.origin !== E2E_ORIGIN
     ) {
       requests.push(request.url());
     }
