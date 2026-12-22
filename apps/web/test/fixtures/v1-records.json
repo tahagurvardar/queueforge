@@ -1,0 +1,1237 @@
+{
+  "generatedBy": "QueueForge v1.0.0 (4b76082)",
+  "scenarios": [
+    {
+      "recordVersion": 1,
+      "id": "v1-record-3",
+      "createdAt": "2026-07-29T10:03:00.000Z",
+      "updatedAt": "2026-07-29T10:03:00.000Z",
+      "configDigest": "qf-a08e172f5ceb3db1",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Understaffed Kitchen",
+        "seed": "queueforge-phase-2a-understaffed-kitchen",
+        "arrival": {
+          "ratePerHour": 36,
+          "horizonMs": 3600000,
+          "maxCustomers": 100
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 1,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "FIFO",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      }
+    },
+    {
+      "recordVersion": 1,
+      "id": "v1-record-2",
+      "createdAt": "2026-07-29T10:02:00.000Z",
+      "updatedAt": "2026-07-29T10:02:00.000Z",
+      "configDigest": "qf-4f912faac90a6b34",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Lunch Rush",
+        "seed": "queueforge-phase-2a-lunch-rush",
+        "arrival": {
+          "ratePerHour": 48,
+          "horizonMs": 3600000,
+          "maxCustomers": 120
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 2,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "SEPT_AGING",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      }
+    },
+    {
+      "recordVersion": 1,
+      "id": "v1-record-1",
+      "createdAt": "2026-07-29T10:01:00.000Z",
+      "updatedAt": "2026-07-29T10:01:00.000Z",
+      "configDigest": "qf-77d3674a08b78791",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Steady Lunch",
+        "seed": "queueforge-phase-2a-steady-lunch",
+        "arrival": {
+          "ratePerHour": 18,
+          "horizonMs": 3600000,
+          "maxCustomers": 100
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 3,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "FIFO",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "recordVersion": 1,
+      "id": "v1-record-7",
+      "savedAt": "2026-07-29T10:07:00.000Z",
+      "resultKey": "qf-a5b329e93eb3f71c",
+      "source": {
+        "type": "CUSTOM"
+      },
+      "comparisonGroupId": null,
+      "comparisonScenarioDigest": null,
+      "configDigest": "qf-4f912faac90a6b34",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Lunch Rush",
+        "seed": "queueforge-phase-2a-lunch-rush",
+        "arrival": {
+          "ratePerHour": 48,
+          "horizonMs": 3600000,
+          "maxCustomers": 120
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 2,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "SEPT_AGING",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      },
+      "engineRunId": "qf-fb5842e2d1c854ee",
+      "engineVersion": "1.0.1",
+      "summary": {
+        "runId": "qf-fb5842e2d1c854ee",
+        "engineVersion": "1.0.1",
+        "status": "STOPPED",
+        "terminationReason": "MANUAL_STOP",
+        "isComplete": false,
+        "simulatedDurationMs": 1011942,
+        "strategy": "SEPT_AGING",
+        "workloadDigest": "qf-7e4277fc9c329cf9",
+        "eventDigest": "qf-39f98aeb6d69bf9c",
+        "operationalEventDigest": "qf-03cdf6c1fb39e427",
+        "finalStateDigest": "qf-b3673b3bfa85c0eb",
+        "processedScheduledEvents": 50,
+        "emittedEventCount": 180,
+        "metrics": {
+          "completedCustomers": 8,
+          "abandonedCustomers": 0,
+          "arrivedCustomers": 13,
+          "abandonmentRate": 0,
+          "throughputPerHour": 28.460129137835963,
+          "orderWait": {
+            "meanMs": 0,
+            "maximumMs": 0,
+            "p95Ms": 0,
+            "observations": 13
+          },
+          "kitchenWait": {
+            "meanMs": 42329.7,
+            "maximumMs": 155384,
+            "p95Ms": 155384,
+            "observations": 10
+          },
+          "pickupWait": {
+            "meanMs": 1196.375,
+            "maximumMs": 9571,
+            "p95Ms": 9571,
+            "observations": 8
+          },
+          "preparationDuration": {
+            "meanMs": 184834.625,
+            "maximumMs": 380726,
+            "p95Ms": 380726,
+            "observations": 8
+          },
+          "leadTime": {
+            "meanMs": 279599.5,
+            "maximumMs": 482710,
+            "p95Ms": 482710,
+            "observations": 8
+          },
+          "kitchenWaitByComplexity": {
+            "SIMPLE": {
+              "meanMs": 20814.666666666668,
+              "maximumMs": 91495,
+              "p95Ms": 91495,
+              "observations": 6
+            },
+            "STANDARD": {
+              "meanMs": 99469.66666666667,
+              "maximumMs": 155384,
+              "p95Ms": 155384,
+              "observations": 3
+            },
+            "COMPLEX": {
+              "meanMs": 0,
+              "maximumMs": 0,
+              "p95Ms": 0,
+              "observations": 1
+            }
+          },
+          "ordersOverAgeingThreshold": 0,
+          "queue": {
+            "ordering": {
+              "averageLength": 0,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0
+            },
+            "kitchen": {
+              "averageLength": 0.7642107946898142,
+              "maximumLength": 4,
+              "nonEmptyRatio": 0.41271238865468574
+            },
+            "pickup": {
+              "averageLength": 0.009458051943688471,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.009458051943688471
+            }
+          },
+          "utilisation": {
+            "ORDER_STATION": 0.2568655120550387,
+            "KITCHEN_WORKER": 0.8153836879979287,
+            "PICKUP_STATION": 0.1875196404537019
+          },
+          "bottleneckCandidate": "KITCHEN_WORKER"
+        }
+      }
+    },
+    {
+      "recordVersion": 1,
+      "id": "v1-record-8",
+      "savedAt": "2026-07-29T10:07:00.000Z",
+      "resultKey": "qf-0125398b8a683fc5",
+      "source": {
+        "type": "COMPARISON",
+        "comparisonGroupId": "v1-comparison"
+      },
+      "comparisonGroupId": "v1-comparison",
+      "comparisonScenarioDigest": "qf-64516da9f9d5290a",
+      "configDigest": "qf-ffc5b290f1737d27",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Lunch Rush",
+        "seed": "queueforge-phase-2a-lunch-rush",
+        "arrival": {
+          "ratePerHour": 48,
+          "horizonMs": 3600000,
+          "maxCustomers": 120
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 2,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "FIFO",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      },
+      "engineRunId": "qf-9e0906fd173b2159",
+      "engineVersion": "1.0.1",
+      "summary": {
+        "runId": "qf-9e0906fd173b2159",
+        "engineVersion": "1.0.1",
+        "status": "COMPLETED",
+        "terminationReason": "COMPLETED",
+        "isComplete": true,
+        "simulatedDurationMs": 4518729,
+        "strategy": "FIFO",
+        "workloadDigest": "qf-7e4277fc9c329cf9",
+        "eventDigest": "qf-3bb35196adf0ba56",
+        "operationalEventDigest": "qf-cec06ea2d00a788e",
+        "finalStateDigest": "qf-f7c2e0cb50ce4b55",
+        "processedScheduledEvents": 205,
+        "emittedEventCount": 577,
+        "metrics": {
+          "completedCustomers": 41,
+          "abandonedCustomers": 0,
+          "arrivedCustomers": 41,
+          "abandonmentRate": 0,
+          "throughputPerHour": 32.66405221468249,
+          "orderWait": {
+            "meanMs": 591.1219512195122,
+            "maximumMs": 21573,
+            "p95Ms": 0,
+            "observations": 41
+          },
+          "kitchenWait": {
+            "meanMs": 325148.2926829268,
+            "maximumMs": 771796,
+            "p95Ms": 683397,
+            "observations": 41
+          },
+          "pickupWait": {
+            "meanMs": 1994.5121951219512,
+            "maximumMs": 26819,
+            "p95Ms": 18803,
+            "observations": 41
+          },
+          "preparationDuration": {
+            "meanMs": 200993.60975609755,
+            "maximumMs": 491415,
+            "p95Ms": 408500,
+            "observations": 41
+          },
+          "leadTime": {
+            "meanMs": 597172.2195121951,
+            "maximumMs": 1027417,
+            "p95Ms": 945087,
+            "observations": 41
+          },
+          "kitchenWaitByComplexity": {
+            "SIMPLE": {
+              "meanMs": 339648.2727272727,
+              "maximumMs": 771796,
+              "p95Ms": 751816,
+              "observations": 22
+            },
+            "STANDARD": {
+              "meanMs": 338474.85714285716,
+              "maximumMs": 683397,
+              "p95Ms": 683397,
+              "observations": 14
+            },
+            "COMPLEX": {
+              "meanMs": 224034,
+              "maximumMs": 446896,
+              "p95Ms": 446896,
+              "observations": 5
+            }
+          },
+          "ordersOverAgeingThreshold": 2,
+          "queue": {
+            "ordering": {
+              "averageLength": 0.0053634550777442065,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.0053634550777442065
+            },
+            "kitchen": {
+              "averageLength": 2.9501835582527742,
+              "maximumLength": 9,
+              "nonEmptyRatio": 0.7728053618617093
+            },
+            "pickup": {
+              "averageLength": 0.018096902912301226,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.018096902912301226
+            }
+          },
+          "utilisation": {
+            "ORDER_STATION": 0.19983550684274273,
+            "KITCHEN_WORKER": 0.9118424672070399,
+            "PICKUP_STATION": 0.22135140213099747
+          },
+          "bottleneckCandidate": "KITCHEN_WORKER"
+        }
+      }
+    },
+    {
+      "recordVersion": 1,
+      "id": "v1-record-9",
+      "savedAt": "2026-07-29T10:07:00.000Z",
+      "resultKey": "qf-076b5577ee1edc7e",
+      "source": {
+        "type": "COMPARISON",
+        "comparisonGroupId": "v1-comparison"
+      },
+      "comparisonGroupId": "v1-comparison",
+      "comparisonScenarioDigest": "qf-64516da9f9d5290a",
+      "configDigest": "qf-4f912faac90a6b34",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Lunch Rush",
+        "seed": "queueforge-phase-2a-lunch-rush",
+        "arrival": {
+          "ratePerHour": 48,
+          "horizonMs": 3600000,
+          "maxCustomers": 120
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 2,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "SEPT_AGING",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      },
+      "engineRunId": "qf-fb5842e2d1c854ee",
+      "engineVersion": "1.0.1",
+      "summary": {
+        "runId": "qf-fb5842e2d1c854ee",
+        "engineVersion": "1.0.1",
+        "status": "COMPLETED",
+        "terminationReason": "COMPLETED",
+        "isComplete": true,
+        "simulatedDurationMs": 4525749,
+        "strategy": "SEPT_AGING",
+        "workloadDigest": "qf-7e4277fc9c329cf9",
+        "eventDigest": "qf-bc5c73258dd2656c",
+        "operationalEventDigest": "qf-5ad30fe22d373817",
+        "finalStateDigest": "qf-2de395a595e1f887",
+        "processedScheduledEvents": 205,
+        "emittedEventCount": 577,
+        "metrics": {
+          "completedCustomers": 41,
+          "abandonedCustomers": 0,
+          "arrivedCustomers": 41,
+          "abandonmentRate": 0,
+          "throughputPerHour": 32.613386204139914,
+          "orderWait": {
+            "meanMs": 591.1219512195122,
+            "maximumMs": 21573,
+            "p95Ms": 0,
+            "observations": 41
+          },
+          "kitchenWait": {
+            "meanMs": 249026.17073170733,
+            "maximumMs": 860675,
+            "p95Ms": 737159,
+            "observations": 41
+          },
+          "pickupWait": {
+            "meanMs": 1974.9512195121952,
+            "maximumMs": 28074,
+            "p95Ms": 18689,
+            "observations": 41
+          },
+          "preparationDuration": {
+            "meanMs": 200993.60975609755,
+            "maximumMs": 491415,
+            "p95Ms": 408500,
+            "observations": 41
+          },
+          "leadTime": {
+            "meanMs": 521030.53658536583,
+            "maximumMs": 1335622,
+            "p95Ms": 1146449,
+            "observations": 41
+          },
+          "kitchenWaitByComplexity": {
+            "SIMPLE": {
+              "meanMs": 138503,
+              "maximumMs": 534506,
+              "p95Ms": 405504,
+              "observations": 22
+            },
+            "STANDARD": {
+              "meanMs": 336343.28571428574,
+              "maximumMs": 860675,
+              "p95Ms": 860675,
+              "observations": 14
+            },
+            "COMPLEX": {
+              "meanMs": 490840.2,
+              "maximumMs": 737159,
+              "p95Ms": 737159,
+              "observations": 5
+            }
+          },
+          "ordersOverAgeingThreshold": 5,
+          "queue": {
+            "ordering": {
+              "averageLength": 0.0053551356913518625,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.0053551356913518625
+            },
+            "kitchen": {
+              "averageLength": 2.255996300280904,
+              "maximumLength": 6,
+              "nonEmptyRatio": 0.7492309007857042
+            },
+            "pickup": {
+              "averageLength": 0.017891624126746754,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.017891624126746754
+            }
+          },
+          "utilisation": {
+            "ORDER_STATION": 0.19952553709894208,
+            "KITCHEN_WORKER": 0.9104280860471935,
+            "PICKUP_STATION": 0.22100805855561145
+          },
+          "bottleneckCandidate": "KITCHEN_WORKER"
+        }
+      }
+    },
+    {
+      "recordVersion": 1,
+      "id": "v1-record-6",
+      "savedAt": "2026-07-29T10:06:00.000Z",
+      "resultKey": "qf-295e9f5bb93e6bce",
+      "source": {
+        "type": "PRESET",
+        "presetId": "understaffed-kitchen"
+      },
+      "comparisonGroupId": null,
+      "comparisonScenarioDigest": null,
+      "configDigest": "qf-a08e172f5ceb3db1",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Understaffed Kitchen",
+        "seed": "queueforge-phase-2a-understaffed-kitchen",
+        "arrival": {
+          "ratePerHour": 36,
+          "horizonMs": 3600000,
+          "maxCustomers": 100
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 1,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "FIFO",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      },
+      "engineRunId": "qf-59f7de19779d7b01",
+      "engineVersion": "1.0.1",
+      "summary": {
+        "runId": "qf-59f7de19779d7b01",
+        "engineVersion": "1.0.1",
+        "status": "COMPLETED",
+        "terminationReason": "COMPLETED",
+        "isComplete": true,
+        "simulatedDurationMs": 8194793,
+        "strategy": "FIFO",
+        "workloadDigest": "qf-2f73e0a38653d1fb",
+        "eventDigest": "qf-01443184a2ad4110",
+        "operationalEventDigest": "qf-3a8fb62d13aba3c8",
+        "finalStateDigest": "qf-3f90f2af2ee5f744",
+        "processedScheduledEvents": 180,
+        "emittedEventCount": 507,
+        "metrics": {
+          "completedCustomers": 36,
+          "abandonedCustomers": 0,
+          "arrivedCustomers": 36,
+          "abandonmentRate": 0,
+          "throughputPerHour": 15.814920523312791,
+          "orderWait": {
+            "meanMs": 1169.1666666666667,
+            "maximumMs": 30384,
+            "p95Ms": 10204,
+            "observations": 36
+          },
+          "kitchenWait": {
+            "meanMs": 2413875.9166666665,
+            "maximumMs": 4481218,
+            "p95Ms": 4457284,
+            "observations": 36
+          },
+          "pickupWait": {
+            "meanMs": 0,
+            "maximumMs": 0,
+            "p95Ms": 0,
+            "observations": 36
+          },
+          "preparationDuration": {
+            "meanMs": 217457.94444444444,
+            "maximumMs": 480129,
+            "p95Ms": 464945,
+            "observations": 36
+          },
+          "leadTime": {
+            "meanMs": 2702489,
+            "maximumMs": 4653728,
+            "p95Ms": 4653575,
+            "observations": 36
+          },
+          "kitchenWaitByComplexity": {
+            "SIMPLE": {
+              "meanMs": 2444821.933333333,
+              "maximumMs": 4481218,
+              "p95Ms": 4481218,
+              "observations": 15
+            },
+            "STANDARD": {
+              "meanMs": 2836585.8666666667,
+              "maximumMs": 4280839,
+              "p95Ms": 4280839,
+              "observations": 15
+            },
+            "COMPLEX": {
+              "meanMs": 1279736,
+              "maximumMs": 2823110,
+              "p95Ms": 2823110,
+              "observations": 6
+            }
+          },
+          "ordersOverAgeingThreshold": 31,
+          "queue": {
+            "ordering": {
+              "averageLength": 0.005136188308844409,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.005136188308844409
+            },
+            "kitchen": {
+              "averageLength": 10.604237715339485,
+              "maximumLength": 22,
+              "nonEmptyRatio": 0.9039265543376142
+            },
+            "pickup": {
+              "averageLength": 0,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0
+            }
+          },
+          "utilisation": {
+            "ORDER_STATION": 0.09934692676190844,
+            "KITCHEN_WORKER": 0.9553000301532937,
+            "PICKUP_STATION": 0.10875686548763343
+          },
+          "bottleneckCandidate": "KITCHEN_WORKER"
+        }
+      }
+    },
+    {
+      "recordVersion": 1,
+      "id": "v1-record-5",
+      "savedAt": "2026-07-29T10:05:00.000Z",
+      "resultKey": "qf-7bca58405ca9d3de",
+      "source": {
+        "type": "PRESET",
+        "presetId": "lunch-rush"
+      },
+      "comparisonGroupId": null,
+      "comparisonScenarioDigest": null,
+      "configDigest": "qf-4f912faac90a6b34",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Lunch Rush",
+        "seed": "queueforge-phase-2a-lunch-rush",
+        "arrival": {
+          "ratePerHour": 48,
+          "horizonMs": 3600000,
+          "maxCustomers": 120
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 2,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "SEPT_AGING",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      },
+      "engineRunId": "qf-fb5842e2d1c854ee",
+      "engineVersion": "1.0.1",
+      "summary": {
+        "runId": "qf-fb5842e2d1c854ee",
+        "engineVersion": "1.0.1",
+        "status": "COMPLETED",
+        "terminationReason": "COMPLETED",
+        "isComplete": true,
+        "simulatedDurationMs": 4525749,
+        "strategy": "SEPT_AGING",
+        "workloadDigest": "qf-7e4277fc9c329cf9",
+        "eventDigest": "qf-bc5c73258dd2656c",
+        "operationalEventDigest": "qf-5ad30fe22d373817",
+        "finalStateDigest": "qf-2de395a595e1f887",
+        "processedScheduledEvents": 205,
+        "emittedEventCount": 577,
+        "metrics": {
+          "completedCustomers": 41,
+          "abandonedCustomers": 0,
+          "arrivedCustomers": 41,
+          "abandonmentRate": 0,
+          "throughputPerHour": 32.613386204139914,
+          "orderWait": {
+            "meanMs": 591.1219512195122,
+            "maximumMs": 21573,
+            "p95Ms": 0,
+            "observations": 41
+          },
+          "kitchenWait": {
+            "meanMs": 249026.17073170733,
+            "maximumMs": 860675,
+            "p95Ms": 737159,
+            "observations": 41
+          },
+          "pickupWait": {
+            "meanMs": 1974.9512195121952,
+            "maximumMs": 28074,
+            "p95Ms": 18689,
+            "observations": 41
+          },
+          "preparationDuration": {
+            "meanMs": 200993.60975609755,
+            "maximumMs": 491415,
+            "p95Ms": 408500,
+            "observations": 41
+          },
+          "leadTime": {
+            "meanMs": 521030.53658536583,
+            "maximumMs": 1335622,
+            "p95Ms": 1146449,
+            "observations": 41
+          },
+          "kitchenWaitByComplexity": {
+            "SIMPLE": {
+              "meanMs": 138503,
+              "maximumMs": 534506,
+              "p95Ms": 405504,
+              "observations": 22
+            },
+            "STANDARD": {
+              "meanMs": 336343.28571428574,
+              "maximumMs": 860675,
+              "p95Ms": 860675,
+              "observations": 14
+            },
+            "COMPLEX": {
+              "meanMs": 490840.2,
+              "maximumMs": 737159,
+              "p95Ms": 737159,
+              "observations": 5
+            }
+          },
+          "ordersOverAgeingThreshold": 5,
+          "queue": {
+            "ordering": {
+              "averageLength": 0.0053551356913518625,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.0053551356913518625
+            },
+            "kitchen": {
+              "averageLength": 2.255996300280904,
+              "maximumLength": 6,
+              "nonEmptyRatio": 0.7492309007857042
+            },
+            "pickup": {
+              "averageLength": 0.017891624126746754,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.017891624126746754
+            }
+          },
+          "utilisation": {
+            "ORDER_STATION": 0.19952553709894208,
+            "KITCHEN_WORKER": 0.9104280860471935,
+            "PICKUP_STATION": 0.22100805855561145
+          },
+          "bottleneckCandidate": "KITCHEN_WORKER"
+        }
+      }
+    },
+    {
+      "recordVersion": 1,
+      "id": "v1-record-4",
+      "savedAt": "2026-07-29T10:04:00.000Z",
+      "resultKey": "qf-b9cf53a50d7645ca",
+      "source": {
+        "type": "PRESET",
+        "presetId": "steady-lunch"
+      },
+      "comparisonGroupId": null,
+      "comparisonScenarioDigest": null,
+      "configDigest": "qf-77d3674a08b78791",
+      "config": {
+        "schemaVersion": 1,
+        "name": "Steady Lunch",
+        "seed": "queueforge-phase-2a-steady-lunch",
+        "arrival": {
+          "ratePerHour": 18,
+          "horizonMs": 3600000,
+          "maxCustomers": 100
+        },
+        "resources": {
+          "orderStations": 2,
+          "kitchenWorkers": 3,
+          "pickupStations": 1
+        },
+        "complexity": {
+          "SIMPLE": {
+            "probability": 0.4,
+            "estimatedWorkMs": 120000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 25000,
+              "max": 45000
+            }
+          },
+          "STANDARD": {
+            "probability": 0.4,
+            "estimatedWorkMs": 240000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 35000,
+              "max": 60000
+            }
+          },
+          "COMPLEX": {
+            "probability": 0.2,
+            "estimatedWorkMs": 420000,
+            "actualVariation": 0.2,
+            "orderTakingMs": {
+              "min": 50000,
+              "max": 90000
+            }
+          }
+        },
+        "patienceMs": {
+          "min": 120000,
+          "max": 360000
+        },
+        "pickupMs": {
+          "min": 15000,
+          "max": 35000
+        },
+        "kitchenStrategy": "FIFO",
+        "ageing": {
+          "maxWaitMs": 720000
+        },
+        "safety": {
+          "maxEvents": 20000,
+          "maxSimulatedTimeMs": 43200000
+        }
+      },
+      "engineRunId": "qf-805307f96ca830c3",
+      "engineVersion": "1.0.1",
+      "summary": {
+        "runId": "qf-805307f96ca830c3",
+        "engineVersion": "1.0.1",
+        "status": "COMPLETED",
+        "terminationReason": "COMPLETED",
+        "isComplete": true,
+        "simulatedDurationMs": 3520289,
+        "strategy": "FIFO",
+        "workloadDigest": "qf-be29c9c4892632dc",
+        "eventDigest": "qf-3696ee7455a1855d",
+        "operationalEventDigest": "qf-001ec7b8716ffa0d",
+        "finalStateDigest": "qf-d1eb1c8a1ebf3558",
+        "processedScheduledEvents": 90,
+        "emittedEventCount": 255,
+        "metrics": {
+          "completedCustomers": 18,
+          "abandonedCustomers": 0,
+          "arrivedCustomers": 18,
+          "abandonmentRate": 0,
+          "throughputPerHour": 18.407579604969932,
+          "orderWait": {
+            "meanMs": 0,
+            "maximumMs": 0,
+            "p95Ms": 0,
+            "observations": 18
+          },
+          "kitchenWait": {
+            "meanMs": 1197.2777777777778,
+            "maximumMs": 17212,
+            "p95Ms": 17212,
+            "observations": 18
+          },
+          "pickupWait": {
+            "meanMs": 31.555555555555557,
+            "maximumMs": 568,
+            "p95Ms": 568,
+            "observations": 18
+          },
+          "preparationDuration": {
+            "meanMs": 184875,
+            "maximumMs": 411244,
+            "p95Ms": 411244,
+            "observations": 18
+          },
+          "leadTime": {
+            "meanMs": 253625.61111111112,
+            "maximumMs": 490138,
+            "p95Ms": 490138,
+            "observations": 18
+          },
+          "kitchenWaitByComplexity": {
+            "SIMPLE": {
+              "meanMs": 1912.4444444444443,
+              "maximumMs": 17212,
+              "p95Ms": 17212,
+              "observations": 9
+            },
+            "STANDARD": {
+              "meanMs": 619.8571428571429,
+              "maximumMs": 4339,
+              "p95Ms": 4339,
+              "observations": 7
+            },
+            "COMPLEX": {
+              "meanMs": 0,
+              "maximumMs": 0,
+              "p95Ms": 0,
+              "observations": 2
+            }
+          },
+          "ordersOverAgeingThreshold": 0,
+          "queue": {
+            "ordering": {
+              "averageLength": 0,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0
+            },
+            "kitchen": {
+              "averageLength": 0.006121940556584985,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.006121940556584985
+            },
+            "pickup": {
+              "averageLength": 0.00016135038912998335,
+              "maximumLength": 1,
+              "nonEmptyRatio": 0.00016135038912998335
+            }
+          },
+          "utilisation": {
+            "ORDER_STATION": 0.11449415090636024,
+            "KITCHEN_WORKER": 0.3151019703211867,
+            "PICKUP_STATION": 0.11626517027437236
+          },
+          "bottleneckCandidate": null
+        }
+      }
+    }
+  ],
+  "exports": {
+    "scenario": "{\n  \"config\": {\n    \"ageing\": {\n      \"maxWaitMs\": 720000\n    },\n    \"arrival\": {\n      \"horizonMs\": 3600000,\n      \"maxCustomers\": 100,\n      \"ratePerHour\": 36\n    },\n    \"complexity\": {\n      \"COMPLEX\": {\n        \"actualVariation\": 0.2,\n        \"estimatedWorkMs\": 420000,\n        \"orderTakingMs\": {\n          \"max\": 90000,\n          \"min\": 50000\n        },\n        \"probability\": 0.2\n      },\n      \"SIMPLE\": {\n        \"actualVariation\": 0.2,\n        \"estimatedWorkMs\": 120000,\n        \"orderTakingMs\": {\n          \"max\": 45000,\n          \"min\": 25000\n        },\n        \"probability\": 0.4\n      },\n      \"STANDARD\": {\n        \"actualVariation\": 0.2,\n        \"estimatedWorkMs\": 240000,\n        \"orderTakingMs\": {\n          \"max\": 60000,\n          \"min\": 35000\n        },\n        \"probability\": 0.4\n      }\n    },\n    \"kitchenStrategy\": \"FIFO\",\n    \"name\": \"Understaffed Kitchen\",\n    \"patienceMs\": {\n      \"max\": 360000,\n      \"min\": 120000\n    },\n    \"pickupMs\": {\n      \"max\": 35000,\n      \"min\": 15000\n    },\n    \"resources\": {\n      \"kitchenWorkers\": 1,\n      \"orderStations\": 2,\n      \"pickupStations\": 1\n    },\n    \"safety\": {\n      \"maxEvents\": 20000,\n      \"maxSimulatedTimeMs\": 43200000\n    },\n    \"schemaVersion\": 1,\n    \"seed\": \"queueforge-phase-2a-understaffed-kitchen\"\n  },\n  \"configDigest\": \"qf-a08e172f5ceb3db1\",\n  \"exportVersion\": 1,\n  \"exportedAt\": \"2026-07-29T11:00:00.000Z\",\n  \"kind\": \"queueforge-scenario\",\n  \"recordId\": \"v1-record-3\",\n  \"recordVersion\": 1\n}\n",
+    "run": "{\n  \"exportVersion\": 1,\n  \"exportedAt\": \"2026-07-29T11:00:00.000Z\",\n  \"kind\": \"queueforge-run\",\n  \"record\": {\n    \"comparisonGroupId\": null,\n    \"comparisonScenarioDigest\": null,\n    \"config\": {\n      \"ageing\": {\n        \"maxWaitMs\": 720000\n      },\n      \"arrival\": {\n        \"horizonMs\": 3600000,\n        \"maxCustomers\": 120,\n        \"ratePerHour\": 48\n      },\n      \"complexity\": {\n        \"COMPLEX\": {\n          \"actualVariation\": 0.2,\n          \"estimatedWorkMs\": 420000,\n          \"orderTakingMs\": {\n            \"max\": 90000,\n            \"min\": 50000\n          },\n          \"probability\": 0.2\n        },\n        \"SIMPLE\": {\n          \"actualVariation\": 0.2,\n          \"estimatedWorkMs\": 120000,\n          \"orderTakingMs\": {\n            \"max\": 45000,\n            \"min\": 25000\n          },\n          \"probability\": 0.4\n        },\n        \"STANDARD\": {\n          \"actualVariation\": 0.2,\n          \"estimatedWorkMs\": 240000,\n          \"orderTakingMs\": {\n            \"max\": 60000,\n            \"min\": 35000\n          },\n          \"probability\": 0.4\n        }\n      },\n      \"kitchenStrategy\": \"SEPT_AGING\",\n      \"name\": \"Lunch Rush\",\n      \"patienceMs\": {\n        \"max\": 360000,\n        \"min\": 120000\n      },\n      \"pickupMs\": {\n        \"max\": 35000,\n        \"min\": 15000\n      },\n      \"resources\": {\n        \"kitchenWorkers\": 2,\n        \"orderStations\": 2,\n        \"pickupStations\": 1\n      },\n      \"safety\": {\n        \"maxEvents\": 20000,\n        \"maxSimulatedTimeMs\": 43200000\n      },\n      \"schemaVersion\": 1,\n      \"seed\": \"queueforge-phase-2a-lunch-rush\"\n    },\n    \"configDigest\": \"qf-4f912faac90a6b34\",\n    \"engineRunId\": \"qf-fb5842e2d1c854ee\",\n    \"engineVersion\": \"1.0.1\",\n    \"id\": \"v1-record-7\",\n    \"recordVersion\": 1,\n    \"resultKey\": \"qf-a5b329e93eb3f71c\",\n    \"savedAt\": \"2026-07-29T10:07:00.000Z\",\n    \"source\": {\n      \"type\": \"CUSTOM\"\n    },\n    \"summary\": {\n      \"emittedEventCount\": 180,\n      \"engineVersion\": \"1.0.1\",\n      \"eventDigest\": \"qf-39f98aeb6d69bf9c\",\n      \"finalStateDigest\": \"qf-b3673b3bfa85c0eb\",\n      \"isComplete\": false,\n      \"metrics\": {\n        \"abandonedCustomers\": 0,\n        \"abandonmentRate\": 0,\n        \"arrivedCustomers\": 13,\n        \"bottleneckCandidate\": \"KITCHEN_WORKER\",\n        \"completedCustomers\": 8,\n        \"kitchenWait\": {\n          \"maximumMs\": 155384,\n          \"meanMs\": 42329.7,\n          \"observations\": 10,\n          \"p95Ms\": 155384\n        },\n        \"kitchenWaitByComplexity\": {\n          \"COMPLEX\": {\n            \"maximumMs\": 0,\n            \"meanMs\": 0,\n            \"observations\": 1,\n            \"p95Ms\": 0\n          },\n          \"SIMPLE\": {\n            \"maximumMs\": 91495,\n            \"meanMs\": 20814.666666666668,\n            \"observations\": 6,\n            \"p95Ms\": 91495\n          },\n          \"STANDARD\": {\n            \"maximumMs\": 155384,\n            \"meanMs\": 99469.66666666667,\n            \"observations\": 3,\n            \"p95Ms\": 155384\n          }\n        },\n        \"leadTime\": {\n          \"maximumMs\": 482710,\n          \"meanMs\": 279599.5,\n          \"observations\": 8,\n          \"p95Ms\": 482710\n        },\n        \"orderWait\": {\n          \"maximumMs\": 0,\n          \"meanMs\": 0,\n          \"observations\": 13,\n          \"p95Ms\": 0\n        },\n        \"ordersOverAgeingThreshold\": 0,\n        \"pickupWait\": {\n          \"maximumMs\": 9571,\n          \"meanMs\": 1196.375,\n          \"observations\": 8,\n          \"p95Ms\": 9571\n        },\n        \"preparationDuration\": {\n          \"maximumMs\": 380726,\n          \"meanMs\": 184834.625,\n          \"observations\": 8,\n          \"p95Ms\": 380726\n        },\n        \"queue\": {\n          \"kitchen\": {\n            \"averageLength\": 0.7642107946898142,\n            \"maximumLength\": 4,\n            \"nonEmptyRatio\": 0.41271238865468574\n          },\n          \"ordering\": {\n            \"averageLength\": 0,\n            \"maximumLength\": 1,\n            \"nonEmptyRatio\": 0\n          },\n          \"pickup\": {\n            \"averageLength\": 0.009458051943688471,\n            \"maximumLength\": 1,\n            \"nonEmptyRatio\": 0.009458051943688471\n          }\n        },\n        \"throughputPerHour\": 28.460129137835963,\n        \"utilisation\": {\n          \"KITCHEN_WORKER\": 0.8153836879979287,\n          \"ORDER_STATION\": 0.2568655120550387,\n          \"PICKUP_STATION\": 0.1875196404537019\n        }\n      },\n      \"operationalEventDigest\": \"qf-03cdf6c1fb39e427\",\n      \"processedScheduledEvents\": 50,\n      \"runId\": \"qf-fb5842e2d1c854ee\",\n      \"simulatedDurationMs\": 1011942,\n      \"status\": \"STOPPED\",\n      \"strategy\": \"SEPT_AGING\",\n      \"terminationReason\": \"MANUAL_STOP\",\n      \"workloadDigest\": \"qf-7e4277fc9c329cf9\"\n    }\n  }\n}\n"
+  }
+}

@@ -47,13 +47,20 @@ interface ScheduledEvent {
   readonly resourceId?: string;
 }
 
-interface QueuedCustomer {
+/** Workload position, shared by a customer and that customer's order. */
+interface Positioned {
+  readonly position: number;
+}
+
+interface QueuedCustomer extends Positioned {
   readonly customerId: string;
   readonly enqueuedAt: number;
   readonly sequence: number;
 }
 
-interface QueuedPickup {
+interface QueuedKitchenOrder extends QueuedOrder, Positioned {}
+
+interface QueuedPickup extends Positioned {
   readonly orderId: string;
   readonly enqueuedAt: number;
   readonly sequence: number;
@@ -133,9 +140,18 @@ class DeterministicSimulation implements Simulation {
   private readonly orders = new Map<string, Order>();
   private resources: Resource[] = [];
   private readonly orderingQueue: QueuedCustomer[] = [];
-  private readonly kitchenQueue: QueuedOrder[] = [];
+  private readonly kitchenQueue: QueuedKitchenOrder[] = [];
   private readonly pickupQueue: QueuedPickup[] = [];
   private readonly workloadByCustomer = new Map<string, WorkloadCustomer>();
+  private readonly positions = new Map<string, number>();
+  // Entities by workload position, plus the invariant pass that last saw each
+  // position in a queue. They make membership checks constant-time.
+  private customersByPosition: Customer[] = [];
+  private ordersByPosition: (Order | undefined)[] = [];
+  private invariantPass = 0;
+  private orderingSeen = new Uint32Array(0);
+  private kitchenSeen = new Uint32Array(0);
+  private pickupSeen = new Uint32Array(0);
 
   public constructor(
     inputConfig: ScenarioConfig,
@@ -325,6 +341,14 @@ class DeterministicSimulation implements Simulation {
     this.kitchenQueue.length = 0;
     this.pickupQueue.length = 0;
     this.workloadByCustomer.clear();
+    this.positions.clear();
+    this.customersByPosition = [];
+    this.ordersByPosition = [];
+    this.invariantPass = 0;
+    const population = this.workload.customers.length;
+    this.orderingSeen = new Uint32Array(population);
+    this.kitchenSeen = new Uint32Array(population);
+    this.pickupSeen = new Uint32Array(population);
     this.resources = [
       ...createResources("ORDER_STATION", this.config.resources.orderStations),
       ...createResources(
@@ -346,7 +370,7 @@ class DeterministicSimulation implements Simulation {
         workloadCustomer.customerId,
         workloadCustomer,
       );
-      this.customers.set(workloadCustomer.customerId, {
+      const customer: Customer = {
         customerId: workloadCustomer.customerId,
         scheduledArrivalAt: workloadCustomer.scheduledArrivalAt,
         arrivedAt: null,
@@ -355,7 +379,10 @@ class DeterministicSimulation implements Simulation {
         orderId: null,
         orderTakingStartedAt: null,
         completedAt: null,
-      });
+      };
+      this.customers.set(customer.customerId, customer);
+      this.positions.set(customer.customerId, this.customersByPosition.length);
+      this.customersByPosition.push(customer);
       this.schedule(
         "ARRIVAL",
         workloadCustomer.scheduledArrivalAt,
@@ -452,6 +479,7 @@ class DeterministicSimulation implements Simulation {
     this.emit("CustomerArrived", { customerId });
     transitionCustomer(customer, "WAITING_TO_ORDER");
     this.orderingQueue.push({
+      position: this.requirePosition(customerId),
       customerId,
       enqueuedAt: this.simulatedAt,
       sequence: this.nextQueueSequence(),
@@ -525,6 +553,8 @@ class DeterministicSimulation implements Simulation {
     };
     customer.orderId = orderId;
     this.orders.set(orderId, order);
+    const position = this.requirePosition(customerId);
+    this.ordersByPosition[position] = order;
     this.emit("OrderAccepted", {
       customerId,
       orderId,
@@ -532,6 +562,7 @@ class DeterministicSimulation implements Simulation {
     });
     transitionOrder(order, "QUEUED_FOR_PREPARATION");
     this.kitchenQueue.push({
+      position,
       orderId,
       enqueuedAt: this.simulatedAt,
       sequence: this.nextQueueSequence(),
@@ -569,6 +600,7 @@ class DeterministicSimulation implements Simulation {
         this.simulatedAt - (order.preparationStartedAt ?? this.simulatedAt),
     });
     this.pickupQueue.push({
+      position: this.requirePosition(order.customerId),
       orderId,
       enqueuedAt: this.simulatedAt,
       sequence: this.nextQueueSequence(),
@@ -848,17 +880,25 @@ class DeterministicSimulation implements Simulation {
     return customer;
   }
 
+  private requirePosition(customerId: string): number {
+    const position = this.positions.get(customerId);
+    if (position === undefined) {
+      throw new InvariantError(`No workload entry exists for ${customerId}.`);
+    }
+    return position;
+  }
+
   private canCompleteNormally(): boolean {
-    const allCustomersTerminal = [...this.customers.values()].every(
-      (customer) =>
-        customer.state === "COMPLETED" || customer.state === "ABANDONED",
-    );
+    // Cheapest conditions first: the customer scan only runs on an idle system.
     return (
-      allCustomersTerminal &&
       this.orderingQueue.length === 0 &&
       this.kitchenQueue.length === 0 &&
       this.pickupQueue.length === 0 &&
-      this.resources.every((resource) => resource.state === "IDLE")
+      this.resources.every((resource) => resource.state === "IDLE") &&
+      this.customersByPosition.every(
+        (customer) =>
+          customer.state === "COMPLETED" || customer.state === "ABANDONED",
+      )
     );
   }
 
@@ -889,9 +929,15 @@ class DeterministicSimulation implements Simulation {
     if (this.status === "FAILED") {
       return;
     }
-    this.releaseAllResources();
+    // Set first: the run must end as FAILED even when its state is too damaged
+    // for the resources to be released.
     this.status = "FAILED";
     this.terminationReason = "FAILED";
+    try {
+      this.releaseAllResources();
+    } catch {
+      // The original error is the one worth reporting.
+    }
     this.emit("SimulationFailed", {
       code:
         error instanceof QueueForgeError ? error.code : "INVARIANT_VIOLATION",
@@ -899,13 +945,14 @@ class DeterministicSimulation implements Simulation {
     });
   }
 
+  /**
+   * Checks the complete state after every event. Each queue entry stamps its
+   * workload position with the current pass, so uniqueness and membership need
+   * one linear walk instead of one queue scan per entity.
+   */
   private assertInvariants(): void {
-    const orderingIds = this.orderingQueue.map((entry) => entry.customerId);
-    const kitchenIds = this.kitchenQueue.map((entry) => entry.orderId);
-    const pickupIds = this.pickupQueue.map((entry) => entry.orderId);
-    this.assertUniqueQueueEntries(orderingIds, "ordering");
-    this.assertUniqueQueueEntries(kitchenIds, "kitchen");
-    this.assertUniqueQueueEntries(pickupIds, "pickup");
+    this.invariantPass += 1;
+    const pass = this.invariantPass;
 
     for (const resource of this.resources) {
       const isConsistentlyBusy =
@@ -925,35 +972,52 @@ class DeterministicSimulation implements Simulation {
         this.assertBusyResourceEntity(resource);
       }
     }
+
     for (const entry of this.orderingQueue) {
-      if (this.customers.get(entry.customerId)?.state !== "WAITING_TO_ORDER") {
+      const customer = this.customersByPosition[entry.position];
+      this.stampQueueEntry(this.orderingSeen, entry.position, "ordering");
+      if (
+        customer?.customerId !== entry.customerId ||
+        customer.state !== "WAITING_TO_ORDER"
+      ) {
         throw new InvariantError(
           `${entry.customerId} is stale in the ordering queue.`,
         );
       }
     }
     for (const entry of this.kitchenQueue) {
-      if (this.orders.get(entry.orderId)?.state !== "QUEUED_FOR_PREPARATION") {
+      const order = this.ordersByPosition[entry.position];
+      this.stampQueueEntry(this.kitchenSeen, entry.position, "kitchen");
+      if (
+        order?.orderId !== entry.orderId ||
+        order.state !== "QUEUED_FOR_PREPARATION"
+      ) {
         throw new InvariantError(
           `${entry.orderId} is stale in the kitchen queue.`,
         );
       }
     }
     for (const entry of this.pickupQueue) {
-      if (this.orders.get(entry.orderId)?.state !== "READY") {
+      const order = this.ordersByPosition[entry.position];
+      this.stampQueueEntry(this.pickupSeen, entry.position, "pickup");
+      if (order?.orderId !== entry.orderId || order.state !== "READY") {
         throw new InvariantError(
           `${entry.orderId} is stale in the pickup queue.`,
         );
       }
     }
-    for (const customer of this.customers.values()) {
-      const queueOccurrences = orderingIds.filter(
-        (customerId) => customerId === customer.customerId,
-      ).length;
-      if (
-        (customer.state === "WAITING_TO_ORDER" && queueOccurrences !== 1) ||
-        (customer.state !== "WAITING_TO_ORDER" && queueOccurrences !== 0)
-      ) {
+
+    for (
+      let position = 0;
+      position < this.customersByPosition.length;
+      position += 1
+    ) {
+      const customer = this.customersByPosition[position];
+      if (customer === undefined) {
+        throw new InvariantError(`Workload position ${position} is empty.`);
+      }
+      const isOrderingQueued = this.orderingSeen[position] === pass;
+      if ((customer.state === "WAITING_TO_ORDER") !== isOrderingQueued) {
         throw new InvariantError(
           `${customer.customerId} has an inconsistent ordering-queue location.`,
         );
@@ -966,21 +1030,14 @@ class DeterministicSimulation implements Simulation {
           `${customer.customerId} is ordering without exactly one station.`,
         );
       }
-    }
-    for (const order of this.orders.values()) {
-      const kitchenOccurrences = kitchenIds.filter(
-        (orderId) => orderId === order.orderId,
-      ).length;
-      const pickupOccurrences = pickupIds.filter(
-        (orderId) => orderId === order.orderId,
-      ).length;
+      const order = this.ordersByPosition[position];
+      if (order === undefined) {
+        continue;
+      }
       if (
-        (order.state === "QUEUED_FOR_PREPARATION" &&
-          kitchenOccurrences !== 1) ||
-        (order.state !== "QUEUED_FOR_PREPARATION" &&
-          kitchenOccurrences !== 0) ||
-        (order.state === "READY" && pickupOccurrences !== 1) ||
-        (order.state !== "READY" && pickupOccurrences !== 0)
+        (order.state === "QUEUED_FOR_PREPARATION") !==
+          (this.kitchenSeen[position] === pass) ||
+        (order.state === "READY") !== (this.pickupSeen[position] === pass)
       ) {
         throw new InvariantError(
           `${order.orderId} has an inconsistent queue location.`,
@@ -1005,13 +1062,15 @@ class DeterministicSimulation implements Simulation {
     }
   }
 
-  private assertUniqueQueueEntries(
-    entityIds: readonly string[],
+  private stampQueueEntry(
+    seen: Uint32Array,
+    position: number,
     queueName: string,
   ): void {
-    if (new Set(entityIds).size !== entityIds.length) {
+    if (seen[position] === this.invariantPass) {
       throw new InvariantError(`${queueName} queue contains a duplicate.`);
     }
+    seen[position] = this.invariantPass;
   }
 
   private assertBusyResourceEntity(resource: Resource): void {
@@ -1035,12 +1094,17 @@ class DeterministicSimulation implements Simulation {
     resourceType: ResourceType,
     entityId: string,
   ): number {
-    return this.resources.filter(
-      (resource) =>
+    let count = 0;
+    for (const resource of this.resources) {
+      if (
         resource.resourceType === resourceType &&
         resource.state === "BUSY" &&
-        resource.currentEntityId === entityId,
-    ).length;
+        resource.currentEntityId === entityId
+      ) {
+        count += 1;
+      }
+    }
+    return count;
   }
 
   private requireStatus(

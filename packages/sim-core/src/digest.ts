@@ -17,16 +17,26 @@ export function stableStringify(value: unknown): string {
   return JSON.stringify(stableValue(value));
 }
 
+/**
+ * FNV-1a over UTF-16 code units, 64-bit. The hash is held as two unsigned
+ * 32-bit halves because BigInt arithmetic dominated the cost of summaries.
+ * The prime is 2^40 + 0x1b3, so the 2^40 part is a shift into the high half.
+ */
 export function digest(value: unknown): string {
   const input = stableStringify(value);
-  let hash = 0xcbf29ce484222325n;
-  const prime = 0x100000001b3n;
-  const mask = 0xffffffffffffffffn;
+  let high = 0xcbf29ce4;
+  let low = 0x84222325;
 
   for (let index = 0; index < input.length; index += 1) {
-    hash ^= BigInt(input.charCodeAt(index));
-    hash = (hash * prime) & mask;
+    low = (low ^ input.charCodeAt(index)) >>> 0;
+    const product = low * 0x1b3;
+    high =
+      (high * 0x1b3 +
+        Math.floor(product / 0x1_0000_0000) +
+        ((low << 8) >>> 0)) >>>
+      0;
+    low = product >>> 0;
   }
 
-  return `qf-${hash.toString(16).padStart(16, "0")}`;
+  return `qf-${high.toString(16).padStart(8, "0")}${low.toString(16).padStart(8, "0")}`;
 }

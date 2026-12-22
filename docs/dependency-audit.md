@@ -23,19 +23,13 @@ and Playwright servers therefore also bind to `127.0.0.1` only.
 
 ## Development
 
-`pnpm audit --audit-level high` passes. Vitest moved from 3 to 4, which drops
-the vulnerable `tinypool`, and `vite` is pinned to 7.3.8.
+`pnpm audit` over the whole workspace reports no known vulnerabilities.
 
-Two moderate findings remain, both in `minimatch` 10:
-
-| Advisory            | Path                                                       | Fixed in |
-| ------------------- | ---------------------------------------------------------- | -------- |
-| GHSA-g3hv-75wg-m249 | `eslint-config-next` > `eslint-import-resolver-typescript` | 11.0.1   |
-| GHSA-c859-jr93-m5j4 | `eslint-config-next` > `eslint-import-resolver-typescript` | 11.0.8   |
-
-The fix is a major version outside the range the resolver allows. ESLint only
-receives patterns from this repository, so the exposure is negligible. The
-finding stays visible in the audit output; it is not suppressed.
+- Vitest moved from 3 to 4, which drops the vulnerable `tinypool`.
+- `vite` is a direct development dependency at 7.3.8, so that Vitest resolves
+  the patched release.
+- `typescript-eslint` and the transitive lint, DOM and shell packages were
+  updated inside the ranges their dependents allow.
 
 ## Supply-chain boundary
 

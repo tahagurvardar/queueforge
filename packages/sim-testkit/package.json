@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "tsc -b",
+    "bench": "tsx src/bench.ts",
     "harness": "tsx src/cli.ts",
     "typecheck": "tsc -b --pretty false"
   }

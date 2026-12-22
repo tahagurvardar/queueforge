@@ -45,13 +45,19 @@ export function selectKitchenOrder(
     return selectedIndex;
   }
 
-  const aged = queue
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) => now - item.enqueuedAt >= maxWaitMs)
-    .sort((left, right) => stableQueueOrder(left.item, right.item));
-  const firstAged = aged[0];
-  if (firstAged !== undefined) {
-    return firstAged.index;
+  let agedIndex = -1;
+  for (let index = 0; index < queue.length; index += 1) {
+    const candidate = queue[index];
+    if (candidate === undefined || now - candidate.enqueuedAt < maxWaitMs) {
+      continue;
+    }
+    const oldest = queue[agedIndex];
+    if (oldest === undefined || stableQueueOrder(candidate, oldest) < 0) {
+      agedIndex = index;
+    }
+  }
+  if (agedIndex >= 0) {
+    return agedIndex;
   }
 
   let selectedIndex = 0;
