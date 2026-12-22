@@ -57,3 +57,19 @@ export {
   type ValidationProfile,
 } from "./validation.js";
 export { generateWorkload } from "./workload.js";
+export { parseNewScenario } from "./strict-input.js";
+export * from "./statistics.js";
+export * from "./experiment.js";
+export * from "./serial/types.js";
+export { SerialSimulation, type SerialOptions } from "./serial/engine.js";
+export {
+  serialScenarioFromV1,
+  serialWorkloadFromV1,
+} from "./serial/from-v1.js";
+export {
+  SERIAL_TEMPLATES,
+  type SerialTemplate,
+  type TemplateId,
+} from "./serial/templates.js";
+export { SERIAL_LIMITS, parseSerialScenario } from "./serial/validation.js";
+export { generateSerialWorkload } from "./serial/workload.js";

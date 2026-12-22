@@ -83,6 +83,34 @@ The current `qf-…` digest is a canonical JSON plus FNV-1a-64 reproducibility i
 
 The operational-event digest omits lifecycle-only start, pause, and resume events and canonicalises the remaining event facts. That makes an interrupted run comparable with uninterrupted execution. The full event digest remains available for auditing the exact command history.
 
+### What is guaranteed, and where
+
+Engine 1.x draws arrival gaps with `Math.log`. ECMAScript lets each engine
+choose the precision of that function, so equal version 1 results across
+browsers are something we test, not something the language guarantees. The tested
+environments are Node.js 24 and the pinned Playwright builds of Chromium,
+Firefox and WebKit.
+
+Engine 2.x computes its own logarithm from operations that have exactly one
+correct IEEE 754 result. Its runs are pinned by digest in
+`packages/sim-core/test/serial/golden.test.ts`.
+
+## Two engines
+
+| Engine | Scenario schema | Purpose                                                                                           |
+| ------ | --------------- | ------------------------------------------------------------------------------------------------- |
+| 1.0.1  | 1               | Restaurant with three fixed stages. Frozen: golden digests pin it, so saved runs stay replayable. |
+| 2.0.0  | 2               | One to eight serial stages with their own capacity, service times and queue discipline.           |
+
+A saved run is only replayed by the engine that produced it. A version 1
+scenario can be converted into a version 2 scenario, which leaves the saved
+record unchanged. On identical demand both engines give every customer the same
+times. Demand that version 2 generates itself differs, because it draws random
+numbers differently.
+
+Version 2 data must not raise the version of the `queueforge` IndexedDB
+database: version 1 could then no longer open it after a rollback.
+
 ## Failure and bounds
 
 Validation occurs at both scenario and workload boundaries. Invalid commands and transitions throw typed errors without silently mutating the requested entity transition.

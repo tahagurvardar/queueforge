@@ -58,6 +58,27 @@ when site data is cleared. The application must load from its deployed origin
 before IndexedDB records can be used. JSON/CSV download is the only manual
 backup mechanism in v1; import is intentionally absent.
 
+## Statistics over repeated runs
+
+One seeded run is one sample. An experiment runs every variant with several
+independent seeds and gives all variants the same demand in each replication.
+
+- Intervals are Student t **confidence intervals for the mean** across
+  replications. They say how well the mean is known. They do not say where a
+  single future run will fall.
+- Comparisons use the difference within each replication. With several variants
+  against one baseline, the level is Bonferroni-adjusted per metric. It is not
+  adjusted for looking at many metrics, so choose the metric beforehand.
+- Fewer than 5 replications give no interval. An interval that contains zero is
+  reported as inconclusive, not as "no difference".
+- P95 needs at least 20 observations and P99 at least 100. With fewer, nearest
+  rank would only repeat the maximum. Version 1 summaries still show their P95 as
+  recorded.
+- Waits and lead times cut off by the end of a run are counted as censored. They
+  are missing from the averages, which therefore read too low on unfinished runs.
+- Runs start empty. No warm-up period is removed, so results describe the whole
+  shift and not a steady state.
+
 ## Comparison interpretation
 
 The comparison interface controls workload variation by generating one immutable workload from the submitted scenario and passing it to both strategies. A matching workload digest is the visible fairness proof. Reported deltas are `SEPT-with-ageing minus FIFO` for that synthetic workload only.
