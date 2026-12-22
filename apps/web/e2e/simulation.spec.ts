@@ -448,7 +448,7 @@ test("local library explains unavailable IndexedDB without crashing", async ({
     "does not provide IndexedDB",
   );
   await expect(
-    page.getByText("No saved scenarios in this browser."),
+    page.getByText("Saved scenarios could not be read."),
   ).toBeVisible();
   expect(browserErrors).toEqual([]);
 });

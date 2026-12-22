@@ -10,12 +10,36 @@ import {
   downloadExport,
 } from "@/features/persistence/exports";
 import { usePersistence } from "@/features/persistence/persistence-provider";
+import { RepositoryError } from "@/features/persistence/repository";
 import type { SavedRunRecord } from "@/features/persistence/types";
 import { assessReplayEligibility } from "@/features/replay/replay";
 import { ActiveConfigurationSummary } from "@/features/simulation/active-configuration-summary";
 import { TerminalSummary } from "@/features/simulation/metrics/terminal-summary";
 
 import { sourceLabel } from "./library-view";
+
+type RunState =
+  | { readonly status: "loading" | "missing" | "deleted" }
+  | { readonly status: "unreadable"; readonly message: string }
+  | { readonly status: "found"; readonly record: SavedRunRecord };
+
+const UNAVAILABLE_COPY = {
+  missing: [
+    "Not found",
+    "Saved run unavailable",
+    "This record is not present in this browser profile. It may have been deleted or cleared with site data.",
+  ],
+  deleted: [
+    "Deleted",
+    "Saved run deleted",
+    "The run was removed from this browser profile.",
+  ],
+  unreadable: [
+    "Unreadable",
+    "Saved run cannot be read",
+    "The record may still be stored in this browser. The local library lists unreadable records and can export or delete them.",
+  ],
+} as const;
 
 export function RunDetail({
   runRecordId,
@@ -24,8 +48,7 @@ export function RunDetail({
 }): ReactNode {
   const persistence = usePersistence();
   const getRun = persistence.getRun;
-  const [record, setRecord] = useState<SavedRunRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<RunState>({ status: "loading" });
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -33,13 +56,22 @@ export function RunDetail({
     void getRun(runRecordId)
       .then((next) => {
         if (active) {
-          setRecord(next);
-          setLoading(false);
+          setState(
+            next === null
+              ? { status: "missing" }
+              : { status: "found", record: next },
+          );
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (active) {
-          setLoading(false);
+          setState({
+            status: "unreadable",
+            message:
+              error instanceof RepositoryError
+                ? error.message
+                : "The saved run could not be read.",
+          });
         }
       });
     return () => {
@@ -47,21 +79,20 @@ export function RunDetail({
     };
   }, [getRun, runRecordId]);
 
-  if (loading) {
+  if (state.status === "loading") {
     return (
       <main className="container workspace-shell">
         <p className="empty-state">Reading saved run…</p>
       </main>
     );
   }
-  if (record === null) {
+  if (state.status !== "found") {
+    const [eyebrow, title, message] = UNAVAILABLE_COPY[state.status];
     return (
       <main className="container workspace-shell">
-        <Panel eyebrow="Not found" title="Saved run unavailable">
-          <p>
-            This record is not present in this browser profile. It may have been
-            deleted or cleared with site data.
-          </p>
+        <Panel eyebrow={eyebrow} title={title}>
+          {state.status === "unreadable" ? <p>{state.message}</p> : null}
+          <p>{message}</p>
           <Link className="text-link" href="/library">
             Return to local library
           </Link>
@@ -70,6 +101,7 @@ export function RunDetail({
     );
   }
 
+  const { record } = state;
   const replay = assessReplayEligibility(record);
   return (
     <main className="container workspace-shell">
@@ -160,8 +192,7 @@ export function RunDetail({
                 void persistence
                   .deleteRun(record.id)
                   .then(() => {
-                    setRecord(null);
-                    setNotice("Run deleted.");
+                    setState({ status: "deleted" });
                   })
                   .catch(() => undefined);
               }

@@ -20,6 +20,9 @@ import {
   type RepositoryDependencies,
 } from "./repository";
 import type {
+  LibraryContents,
+  LibraryStore,
+  QuarantinedRecord,
   SaveComparisonInput,
   SavedComparisonPair,
   SavedRunRecord,
@@ -30,6 +33,7 @@ import {
   buildSavedRunRecord,
   buildSavedScenarioRecord,
   createComparisonScenarioDigest,
+  partitionRecords,
   validateSavedComparisonPair,
   validateSavedRunRecord,
   validateSavedScenarioRecord,
@@ -109,19 +113,35 @@ export class IndexedDbQueueForgeRepository implements QueueForgeRepository {
             : globalThis.indexedDB));
   }
 
-  public async listScenarios(): Promise<readonly SavedScenarioRecord[]> {
+  public async loadLibrary(): Promise<LibraryContents> {
     return this.withDatabase(async (database) => {
-      const transaction = database.transaction(
-        PERSISTENCE_STORES.scenarios,
-        "readonly",
+      const [scenarioEntries, runEntries] = await Promise.all([
+        this.readEntries(database, "scenarios"),
+        this.readEntries(database, "runs"),
+      ]);
+      const scenarios = partitionRecords(
+        "scenarios",
+        scenarioEntries,
+        validateSavedScenarioRecord,
       );
-      const complete = transactionComplete(transaction);
-      const values = await requestResult<unknown[]>(
-        transaction.objectStore(PERSISTENCE_STORES.scenarios).getAll(),
-      );
-      await complete;
-      return values.map(validateSavedScenarioRecord).sort(newestScenarioFirst);
+      const runs = partitionRecords("runs", runEntries, validateSavedRunRecord);
+      return {
+        scenarios: scenarios.valid.sort(newestScenarioFirst),
+        runs: runs.valid.sort(newestRunFirst),
+        quarantined: [...scenarios.quarantined, ...runs.quarantined],
+      };
     });
+  }
+
+  public async deleteQuarantined({
+    store,
+    key,
+  }: Pick<QuarantinedRecord, "store" | "key">): Promise<void> {
+    return this.deleteRecord(store, key);
+  }
+
+  public async listScenarios(): Promise<readonly SavedScenarioRecord[]> {
+    return (await this.loadLibrary()).scenarios;
   }
 
   public async getScenario(id: string): Promise<SavedScenarioRecord | null> {
@@ -213,32 +233,11 @@ export class IndexedDbQueueForgeRepository implements QueueForgeRepository {
   }
 
   public async deleteScenario(id: string): Promise<void> {
-    return this.withDatabase(async (database) => {
-      const transaction = database.transaction(
-        PERSISTENCE_STORES.scenarios,
-        "readwrite",
-      );
-      const complete = transactionComplete(transaction);
-      await requestResult(
-        transaction.objectStore(PERSISTENCE_STORES.scenarios).delete(id),
-      );
-      await complete;
-    });
+    return this.deleteRecord("scenarios", id);
   }
 
   public async listRuns(): Promise<readonly SavedRunRecord[]> {
-    return this.withDatabase(async (database) => {
-      const transaction = database.transaction(
-        PERSISTENCE_STORES.runs,
-        "readonly",
-      );
-      const complete = transactionComplete(transaction);
-      const values = await requestResult<unknown[]>(
-        transaction.objectStore(PERSISTENCE_STORES.runs).getAll(),
-      );
-      await complete;
-      return values.map(validateSavedRunRecord).sort(newestRunFirst);
-    });
+    return (await this.loadLibrary()).runs;
   }
 
   public async getRun(id: string): Promise<SavedRunRecord | null> {
@@ -394,17 +393,7 @@ export class IndexedDbQueueForgeRepository implements QueueForgeRepository {
   }
 
   public async deleteRun(id: string): Promise<void> {
-    return this.withDatabase(async (database) => {
-      const transaction = database.transaction(
-        PERSISTENCE_STORES.runs,
-        "readwrite",
-      );
-      const complete = transactionComplete(transaction);
-      await requestResult(
-        transaction.objectStore(PERSISTENCE_STORES.runs).delete(id),
-      );
-      await complete;
-    });
+    return this.deleteRecord("runs", id);
   }
 
   public close(): void {
@@ -415,6 +404,41 @@ export class IndexedDbQueueForgeRepository implements QueueForgeRepository {
         .then((database) => database.close())
         .catch(() => undefined);
     }
+  }
+
+  private async readEntries(
+    database: IDBDatabase,
+    store: LibraryStore,
+  ): Promise<{ key: IDBValidKey; value: unknown }[]> {
+    const transaction = database.transaction(
+      PERSISTENCE_STORES[store],
+      "readonly",
+    );
+    const complete = transactionComplete(transaction);
+    const objectStore = transaction.objectStore(PERSISTENCE_STORES[store]);
+    const [keys, values] = await Promise.all([
+      requestResult(objectStore.getAllKeys()),
+      requestResult<unknown[]>(objectStore.getAll()),
+    ]);
+    await complete;
+    return keys.map((key, index) => ({ key, value: values[index] }));
+  }
+
+  private async deleteRecord(
+    store: LibraryStore,
+    key: IDBValidKey,
+  ): Promise<void> {
+    return this.withDatabase(async (database) => {
+      const transaction = database.transaction(
+        PERSISTENCE_STORES[store],
+        "readwrite",
+      );
+      const complete = transactionComplete(transaction);
+      await requestResult(
+        transaction.objectStore(PERSISTENCE_STORES[store]).delete(key),
+      );
+      await complete;
+    });
   }
 
   private async withDatabase<T>(

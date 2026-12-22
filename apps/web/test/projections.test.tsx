@@ -11,11 +11,11 @@ import { describe, expect, it } from "vitest";
 
 import { QueueHistoryChart } from "../src/features/simulation/charts/queue-history-chart";
 import {
-  PROJECTION_HISTORY_LIMIT,
-  appendProjectionSample,
   buildQueueChartGeometry,
-  type ProjectionSample,
-} from "../src/features/simulation/projection-history";
+  emptyQueueHistory,
+  extendQueueHistory,
+  type QueueHistory,
+} from "../src/features/simulation/queue-history";
 import {
   QUEUE_PREVIEW_LIMIT,
   describeEvent,
@@ -152,17 +152,10 @@ function event(
   };
 }
 
-function sample(simulatedAt: number, orderingQueue = 0): ProjectionSample {
-  return {
-    simulatedAt,
-    orderingQueue,
-    kitchenQueue: orderingQueue + 1,
-    pickupQueue: orderingQueue + 2,
-    completed: 0,
-    abandoned: 0,
-    latestEventSequence: simulatedAt,
-    stateDigest: `qf-${String(simulatedAt).padStart(16, "0")}`,
-  };
+const EMPTY = emptyQueueHistory(["ordering", "kitchen", "pickup"]);
+
+function queueEvent(sequence: number, queue: string, queueLength: number) {
+  return event(sequence, "CustomerJoinedOrderQueue", { queue, queueLength });
 }
 
 describe("snapshot selectors", () => {
@@ -294,89 +287,59 @@ describe("event filtering", () => {
   });
 });
 
-describe("bounded projection history and chart", () => {
-  it("suppresses duplicates and older times, preserves monotonic order, and trims", () => {
-    let history: readonly ProjectionSample[] = [];
-    history = appendProjectionSample(history, sample(1));
-    const unchanged = appendProjectionSample(history, sample(1));
-    expect(unchanged).toBe(history);
-    expect(appendProjectionSample(history, sample(0))).toBe(history);
-    history = appendProjectionSample(history, sample(2), 2);
-    history = appendProjectionSample(history, sample(3), 2);
-    expect(history.map((item) => item.simulatedAt)).toEqual([2, 3]);
+describe("event-derived queue history and chart", () => {
+  it("tracks lengths and peaks, and applies every event once", () => {
+    const events = [
+      queueEvent(1, "ordering", 1),
+      queueEvent(2, "kitchen", 4),
+      queueEvent(3, "kitchen", 2),
+      event(4, "SimulationPaused"),
+    ];
+    const history = extendQueueHistory(EMPTY, events);
+    expect(history.peaks).toEqual([1, 4, 0]);
+    expect(history.points.at(-1)?.lengths).toEqual([1, 2, 0]);
+    expect(history.latestAt).toBe(4_000);
+    expect(extendQueueHistory(history, events)).toBe(history);
   });
 
-  it("retains legitimate same-time changes and caps the real history at 160 newest samples", () => {
-    const first = sample(1);
-    const sameTimeChange = {
-      ...sample(1),
-      kitchenQueue: 9,
-      latestEventSequence: 2,
-      stateDigest: "qf-0000000000000002",
-    };
-    let history = appendProjectionSample([first], sameTimeChange);
-    expect(history).toHaveLength(2);
-
-    history = [];
-    for (let index = 0; index < PROJECTION_HISTORY_LIMIT + 5; index += 1) {
-      history = appendProjectionSample(history, sample(index));
-    }
-    expect(history).toHaveLength(PROJECTION_HISTORY_LIMIT);
-    expect(history[0]?.simulatedAt).toBe(5);
-    expect(history.at(-1)?.simulatedAt).toBe(PROJECTION_HISTORY_LIMIT + 4);
-  });
-
-  it.each([
-    ["zero", []],
-    ["one", [sample(0)]],
+  it.each<[string, QueueHistory]>([
+    ["no events", EMPTY],
+    ["one event", extendQueueHistory(EMPTY, [queueEvent(1, "pickup", 1)])],
     [
-      "all-zero",
-      [
-        { ...sample(0), kitchenQueue: 0, pickupQueue: 0 },
-        { ...sample(10), kitchenQueue: 0, pickupQueue: 0 },
-      ],
+      "large queues",
+      extendQueueHistory(EMPTY, [queueEvent(1, "ordering", 50_000)]),
     ],
-    ["large", [sample(0, 10_000), sample(10, 50_000)]],
-  ] as const)("builds finite SVG coordinates for %s points", (_, history) => {
-    const geometry = buildQueueChartGeometry(history);
-    const coordinates = [
-      geometry.orderingPoints,
-      geometry.kitchenPoints,
-      geometry.pickupPoints,
-    ].join(" ");
-    expect(coordinates).not.toMatch(/NaN|Infinity/);
+  ])("builds finite coordinates for %s", (_, history) => {
+    const { series } = buildQueueChartGeometry(history);
+    expect(series).toHaveLength(3);
+    expect(series.join(" ")).not.toMatch(/NaN|Infinity/);
   });
 
-  it("renders an accessible textual summary and finite chart series", () => {
-    const history = [sample(0), sample(10, 4)];
-    const { container } = render(<QueueHistoryChart history={history} />);
+  it("keeps a peak that shares a pixel column with thousands of events", () => {
+    const history = extendQueueHistory(
+      EMPTY,
+      Array.from({ length: 20_000 }, (_, index) =>
+        queueEvent(index + 1, "kitchen", index === 9_999 ? 7 : index % 2),
+      ),
+    );
+    const geometry = buildQueueChartGeometry(history);
+    const points = (geometry.series[1] ?? "").split(" ");
+    expect(geometry.maximumQueue).toBe(7);
+    expect(points.length).toBeLessThan(geometry.width * 4);
+    expect(points.some((point) => point.endsWith(`,${geometry.plotTop}`))).toBe(
+      true,
+    );
+  });
 
+  it("renders an accessible textual summary", () => {
+    render(
+      <QueueHistoryChart
+        history={extendQueueHistory(EMPTY, [queueEvent(1, "kitchen", 3)])}
+      />,
+    );
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain(
-      "Maximum observed",
+      "Peaks so far are 0, 3, 0",
     );
-    expect(screen.getByText(/Bounded UI projection history/)).toBeTruthy();
-    for (const polyline of container.querySelectorAll("polyline")) {
-      expect(polyline.getAttribute("points")).not.toMatch(/NaN|Infinity/);
-    }
-  });
-
-  it("builds finite chart geometry for identical timestamps at the history cap", () => {
-    const history = Array.from(
-      { length: PROJECTION_HISTORY_LIMIT },
-      (_, index) => ({
-        ...sample(100, index),
-        latestEventSequence: index,
-        stateDigest: `qf-${index.toString(16).padStart(16, "0")}`,
-      }),
-    );
-    const geometry = buildQueueChartGeometry(history);
-
-    expect(
-      [
-        geometry.orderingPoints,
-        geometry.kitchenPoints,
-        geometry.pickupPoints,
-      ].join(" "),
-    ).not.toMatch(/NaN|Infinity/);
+    expect(screen.getByTestId("kitchen-queue-peak").textContent).toBe("3");
   });
 });

@@ -65,4 +65,21 @@ export interface SavedComparisonPair {
   readonly septAging: SavedRunRecord;
 }
 
+export type LibraryStore = "scenarios" | "runs";
+
+/** A stored record that this version cannot read. It is never changed. */
+export interface QuarantinedRecord {
+  readonly store: LibraryStore;
+  readonly key: IDBValidKey;
+  readonly reason: "CORRUPT_RECORD" | "UNSUPPORTED_VERSION";
+  readonly message: string;
+  readonly raw: unknown;
+}
+
+export interface LibraryContents {
+  readonly scenarios: readonly SavedScenarioRecord[];
+  readonly runs: readonly SavedRunRecord[];
+  readonly quarantined: readonly QuarantinedRecord[];
+}
+
 export type PersistenceAvailability = "checking" | "available" | "unavailable";

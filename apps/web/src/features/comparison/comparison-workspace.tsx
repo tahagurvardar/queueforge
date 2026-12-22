@@ -249,6 +249,10 @@ export function ComparisonWorkspace({
     () => validateScenarioDraft(customDraft),
     [customDraft],
   );
+  const selectedScenario =
+    source === "preset"
+      ? getPreset(selectedPresetId).config
+      : customValidation.scenario;
 
   useEffect(() => {
     if (
@@ -367,8 +371,9 @@ export function ComparisonWorkspace({
           customDraft={customDraft}
           draftDiffersFromActive={
             submittedConfig !== null &&
-            (customValidation.scenario === null ||
-              JSON.stringify(customValidation.scenario) !==
+            (selectedScenario === null ||
+              submittedSource !== source ||
+              JSON.stringify(selectedScenario) !==
                 JSON.stringify(submittedConfig))
           }
           hasActiveRun={submittedConfig !== null}

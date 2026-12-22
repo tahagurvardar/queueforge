@@ -13,6 +13,8 @@ import {
   type RepositoryDependencies,
 } from "./repository";
 import type {
+  LibraryContents,
+  QuarantinedRecord,
   SaveComparisonInput,
   SavedComparisonPair,
   SavedRunRecord,
@@ -45,6 +47,22 @@ export class MemoryQueueForgeRepository implements QueueForgeRepository {
   public constructor(dependencies: RepositoryDependencies = {}) {
     this.now = dependencies.now ?? defaultNow;
     this.createId = dependencies.createId ?? defaultCreateId;
+  }
+
+  public async loadLibrary(): Promise<LibraryContents> {
+    // Records are validated on the way in, so nothing here can be unreadable.
+    const [scenarios, runs] = await Promise.all([
+      this.listScenarios(),
+      this.listRuns(),
+    ]);
+    return { scenarios, runs, quarantined: [] };
+  }
+
+  public async deleteQuarantined({
+    store,
+    key,
+  }: Pick<QuarantinedRecord, "store" | "key">): Promise<void> {
+    this[store].delete(String(key));
   }
 
   public async listScenarios(): Promise<readonly SavedScenarioRecord[]> {

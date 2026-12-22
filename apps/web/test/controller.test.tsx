@@ -544,7 +544,7 @@ describe("simulation worker controller", () => {
         }),
       );
     });
-    expect(result.current.projectionHistory.length).toBeGreaterThan(1);
+    expect(result.current.queueHistory.points.length).toBeGreaterThan(1);
 
     act(() => {
       result.current.pause();
@@ -574,8 +574,8 @@ describe("simulation worker controller", () => {
         summary: null,
       });
     });
-    expect(result.current.projectionHistory).toHaveLength(1);
-    expect(result.current.projectionHistory[0]?.simulatedAt).toBe(0);
+    expect(result.current.queueHistory.points).toHaveLength(1);
+    expect(result.current.queueHistory.latestAt).toBe(0);
 
     act(() => {
       result.current.initialise(engine.config);
@@ -589,7 +589,7 @@ describe("simulation worker controller", () => {
         }),
       );
     });
-    expect(result.current.projectionHistory).toHaveLength(1);
+    expect(result.current.queueHistory.points).toHaveLength(1);
     expect(
       result.current.recentEvents.every(
         (event) => event.runId === replacementEngine.runId,

@@ -1,7 +1,11 @@
 import { stableStringify } from "@queueforge/sim-core";
 
 import { EXPORT_FORMAT_VERSION } from "./constants";
-import type { SavedRunRecord, SavedScenarioRecord } from "./types";
+import type {
+  QuarantinedRecord,
+  SavedRunRecord,
+  SavedScenarioRecord,
+} from "./types";
 import {
   validateSavedRunRecord,
   validateSavedScenarioRecord,
@@ -78,6 +82,36 @@ export function createRunJsonExport(
   assertExportSize(content);
   return {
     filename: `${safeFilenamePart(record.config.name)}-${record.summary.strategy.toLowerCase()}-run.json`,
+    mimeType: "application/json;charset=utf-8",
+    content,
+  };
+}
+
+/** Exports the stored value as it is, without the checks that it failed. */
+export function createQuarantinedJsonExport(
+  record: QuarantinedRecord,
+  exportedAt = new Date().toISOString(),
+): DownloadableExport {
+  let content: string;
+  try {
+    content = `${JSON.stringify(
+      {
+        kind: "queueforge-quarantined-record",
+        exportVersion: EXPORT_FORMAT_VERSION,
+        exportedAt,
+        store: record.store,
+        key: record.key,
+        reason: record.reason,
+        raw: record.raw,
+      },
+      null,
+      2,
+    )}\n`;
+  } catch {
+    throw new ExportError("This record holds data that JSON cannot represent.");
+  }
+  return {
+    filename: `${safeFilenamePart(String(record.key))}-quarantined.json`,
     mimeType: "application/json;charset=utf-8",
     content,
   };

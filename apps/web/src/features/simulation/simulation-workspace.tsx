@@ -35,7 +35,6 @@ import { PLAYBACK_SETTINGS, type PlaybackSpeed } from "./playback";
 import { CustomerFlow } from "./pipeline/customer-flow";
 import { PipelineOverview } from "./pipeline/pipeline-overview";
 import { getPreset, type PresetId } from "./presets";
-import { maximumObservedQueues } from "./projection-history";
 import { formatSimulatedTime, projectCustomerProgress } from "./selectors";
 import { EventTimeline } from "./timeline/event-timeline";
 import { useSimulationWorker } from "./use-simulation-worker";
@@ -96,7 +95,8 @@ export function SimulationWorkspace({
     snapshot === null
       ? { completed: 0, abandoned: 0, total: 0 }
       : projectCustomerProgress(snapshot);
-  const maximumQueues = maximumObservedQueues(controller.projectionHistory);
+  const [orderingPeak = 0, kitchenPeak = 0, pickupPeak = 0] =
+    controller.queueHistory.peaks;
 
   useEffect(() => {
     if (controller.runId === null || pendingSubmissionRef.current === null) {
@@ -610,30 +610,27 @@ export function SimulationWorkspace({
             <dl className="maximum-queues">
               <div>
                 <dt>Max ordering queue</dt>
-                <dd>{maximumQueues.ordering}</dd>
+                <dd>{orderingPeak}</dd>
               </div>
               <div>
                 <dt>Max kitchen queue</dt>
-                <dd>{maximumQueues.kitchen}</dd>
+                <dd>{kitchenPeak}</dd>
               </div>
               <div>
                 <dt>Max pickup queue</dt>
-                <dd>{maximumQueues.pickup}</dd>
+                <dd>{pickupPeak}</dd>
               </div>
             </dl>
             <small className="projection-disclaimer">
-              Maximum queues are derived only from bounded accepted UI history.
+              Maximum queues cover every engine event up to this moment.
             </small>
           </Panel>
 
           <CustomerFlow snapshot={snapshot} />
         </div>
 
-        <Panel
-          eyebrow="Bounded presentation history"
-          title="Queue-history visualisation"
-        >
-          <QueueHistoryChart history={controller.projectionHistory} />
+        <Panel eyebrow="Event-derived history" title="Queue length over time">
+          <QueueHistoryChart history={controller.queueHistory} />
         </Panel>
 
         <EventTimeline events={controller.recentEvents} />

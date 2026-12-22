@@ -16,12 +16,17 @@ import {
 } from "./protocol";
 import { getPlaybackSetting, type PlaybackSpeed } from "./playback";
 import {
-  appendProjectionSample,
-  sampleProjection,
-  type ProjectionSample,
-} from "./projection-history";
+  emptyQueueHistory,
+  extendQueueHistory,
+  type QueueHistory,
+} from "./queue-history";
 
 const RECENT_EVENT_LIMIT = 80;
+const NO_QUEUE_HISTORY = emptyQueueHistory(["ordering", "kitchen", "pickup"]);
+
+function isTerminal(status: SimulationSnapshot["status"] | null): boolean {
+  return status === "COMPLETED" || status === "STOPPED" || status === "FAILED";
+}
 
 export interface WorkerPort {
   onmessage: ((event: MessageEvent<unknown>) => void) | null;
@@ -48,7 +53,7 @@ interface WorkerState {
   readonly engineVersion: string | null;
   readonly snapshot: SimulationSnapshot | null;
   readonly recentEvents: readonly DomainEvent[];
-  readonly projectionHistory: readonly ProjectionSample[];
+  readonly queueHistory: QueueHistory;
   readonly summary: SimulationSummary | null;
   readonly error: string | null;
   readonly announcement: string;
@@ -84,7 +89,7 @@ const INITIAL_STATE: WorkerState = {
   engineVersion: null,
   snapshot: null,
   recentEvents: [],
-  projectionHistory: [],
+  queueHistory: NO_QUEUE_HISTORY,
   summary: null,
   error: null,
   announcement: "Connecting to the simulation worker.",
@@ -187,10 +192,25 @@ function workerReducer(state: WorkerState, action: WorkerAction): WorkerState {
       const isInitialised = response.type === "INITIALISED";
       const resetsPresentation =
         isInitialised || response.type === "RESET_COMPLETED";
-      const projectionHistory = appendProjectionSample(
-        resetsPresentation ? [] : state.projectionHistory,
-        sampleProjection(response.snapshot),
+      const queueHistory = extendQueueHistory(
+        resetsPresentation ? NO_QUEUE_HISTORY : state.queueHistory,
+        response.events,
       );
+      const recentEvents = resetsPresentation
+        ? response.events.slice(-RECENT_EVENT_LIMIT)
+        : mergeRecentEvents(
+            state.recentEvents,
+            response.events,
+            response.runId,
+          );
+      if (
+        !resetsPresentation &&
+        response.snapshot.latestEventSequence <
+          (state.snapshot?.latestEventSequence ?? 0)
+      ) {
+        // A late response still carries events, but its state is out of date.
+        return { ...state, queueHistory, recentEvents };
+      }
       return {
         ...state,
         connection: "ready",
@@ -206,14 +226,8 @@ function workerReducer(state: WorkerState, action: WorkerAction): WorkerState {
           ? response.engineVersion
           : state.engineVersion,
         snapshot: response.snapshot,
-        recentEvents: resetsPresentation
-          ? response.events.slice(-RECENT_EVENT_LIMIT)
-          : mergeRecentEvents(
-              state.recentEvents,
-              response.events,
-              response.runId,
-            ),
-        projectionHistory,
+        recentEvents,
+        queueHistory,
         summary: response.summary,
         error: null,
         announcement: lifecycleAnnouncement(response.snapshot),
@@ -272,6 +286,7 @@ export function useSimulationWorker(
   const generationRef = useRef(0);
   const autoplayRef = useRef(false);
   const advanceInFlightRef = useRef(false);
+  const latestStatusRef = useRef<SimulationSnapshot["status"] | null>(null);
   const replacementFallbackRunIdRef = useRef<string | null>(null);
   const pendingCommandsRef = useRef(new Map<string, PendingCommand>());
 
@@ -325,6 +340,7 @@ export function useSimulationWorker(
     autoplayRef.current = false;
     advanceInFlightRef.current = false;
     activeRunIdRef.current = null;
+    latestStatusRef.current = null;
     replacementFallbackRunIdRef.current = null;
     pendingCommands.clear();
 
@@ -395,6 +411,14 @@ export function useSimulationWorker(
         response.type === "ENGINE_ERROR"
       ) {
         autoplayRef.current = false;
+        if (
+          (pending.command.type === "PAUSE" ||
+            pending.command.type === "STOP") &&
+          isTerminal(latestStatusRef.current)
+        ) {
+          // The batch in flight ended the run before the command arrived.
+          return;
+        }
         const rejectedReplacement = pending.command.type === "INITIALISE";
         if (rejectedReplacement) {
           activeRunIdRef.current = pending.previousRunId;
@@ -421,11 +445,8 @@ export function useSimulationWorker(
         dispatch({ type: "DISPOSED" });
         return;
       }
-      if (
-        response.snapshot.status === "COMPLETED" ||
-        response.snapshot.status === "STOPPED" ||
-        response.snapshot.status === "FAILED"
-      ) {
+      latestStatusRef.current = response.snapshot.status;
+      if (isTerminal(response.snapshot.status)) {
         autoplayRef.current = false;
         advanceInFlightRef.current = false;
       }
@@ -574,12 +595,7 @@ export function useSimulationWorker(
     },
     pause(): void {
       autoplayRef.current = false;
-      advanceInFlightRef.current = false;
-      for (const [commandId, pending] of pendingCommandsRef.current) {
-        if (pending.command.type === "ADVANCE") {
-          pendingCommandsRef.current.delete(commandId);
-        }
-      }
+      // A batch in flight stays pending: its events belong to the timeline.
       sendRunCommand("PAUSE");
     },
     resume(): void {
@@ -592,12 +608,6 @@ export function useSimulationWorker(
     },
     stop(): void {
       autoplayRef.current = false;
-      advanceInFlightRef.current = false;
-      for (const [commandId, pending] of pendingCommandsRef.current) {
-        if (pending.command.type === "ADVANCE") {
-          pendingCommandsRef.current.delete(commandId);
-        }
-      }
       sendRunCommand("STOP");
     },
     reset(): void {

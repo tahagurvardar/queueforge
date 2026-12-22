@@ -17,6 +17,8 @@ import {
 } from "./constants";
 import { RepositoryError } from "./repository";
 import type {
+  LibraryStore,
+  QuarantinedRecord,
   SavedComparisonPair,
   SavedRunRecord,
   SavedRunSource,
@@ -383,6 +385,39 @@ export function validateSavedRunRecord(input: unknown): SavedRunRecord {
     engineVersion: input.engineVersion,
     summary,
   });
+}
+
+export function partitionRecords<T>(
+  store: LibraryStore,
+  entries: readonly { readonly key: IDBValidKey; readonly value: unknown }[],
+  validate: (value: unknown) => T,
+): {
+  readonly valid: T[];
+  readonly quarantined: QuarantinedRecord[];
+} {
+  const valid: T[] = [];
+  const quarantined: QuarantinedRecord[] = [];
+  for (const { key, value } of entries) {
+    try {
+      valid.push(validate(value));
+    } catch (error) {
+      quarantined.push({
+        store,
+        key,
+        reason:
+          error instanceof RepositoryError &&
+          error.code === "UNSUPPORTED_VERSION"
+            ? "UNSUPPORTED_VERSION"
+            : "CORRUPT_RECORD",
+        message:
+          error instanceof RepositoryError
+            ? error.message
+            : "The saved record could not be read.",
+        raw: value,
+      });
+    }
+  }
+  return { valid, quarantined };
 }
 
 export function validateConfig(input: unknown): ScenarioConfig {

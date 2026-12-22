@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 
 import { Button, Panel, StatusBadge } from "@/components/ui";
 import {
+  createQuarantinedJsonExport,
   createRunJsonExport,
   createRunsCsvExport,
   createScenarioJsonExport,
@@ -12,6 +13,7 @@ import {
 } from "@/features/persistence/exports";
 import { usePersistence } from "@/features/persistence/persistence-provider";
 import type {
+  QuarantinedRecord,
   SavedRunRecord,
   SavedScenarioRecord,
 } from "@/features/persistence/types";
@@ -291,6 +293,73 @@ function RunCard({
   );
 }
 
+function QuarantineCard({
+  record,
+  onNotice,
+}: {
+  readonly record: QuarantinedRecord;
+  readonly onNotice: (notice: string) => void;
+}): ReactNode {
+  const persistence = usePersistence();
+  const kind = record.store === "runs" ? "run" : "scenario";
+  return (
+    <article className="library-card">
+      <div className="library-card__heading">
+        <div>
+          <h3>Unreadable {kind}</h3>
+          <p>{record.message}</p>
+        </div>
+        <StatusBadge
+          status={
+            record.reason === "UNSUPPORTED_VERSION"
+              ? "NEWER VERSION"
+              : "DAMAGED"
+          }
+        />
+      </div>
+      <dl className="compact-meta">
+        <div>
+          <dt>Record</dt>
+          <dd>{String(record.key)}</dd>
+        </div>
+      </dl>
+      <div className="card-actions">
+        <Button
+          onClick={() => {
+            try {
+              downloadExport(createQuarantinedJsonExport(record));
+              onNotice("Raw record export prepared.");
+            } catch (error) {
+              onNotice(
+                error instanceof Error ? error.message : "Export failed.",
+              );
+            }
+          }}
+        >
+          Export raw record
+        </Button>
+        <Button
+          onClick={() => {
+            if (
+              window.confirm(
+                `Delete this unreadable ${kind}? Export it first if you may need it.`,
+              )
+            ) {
+              void persistence
+                .deleteQuarantined(record)
+                .then(() => onNotice("Unreadable record deleted."))
+                .catch(() => undefined);
+            }
+          }}
+          variant="danger"
+        >
+          Delete unreadable {kind}
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 export function LibraryView(): ReactNode {
   const persistence = usePersistence();
   const [notice, setNotice] = useState("");
@@ -324,12 +393,35 @@ export function LibraryView(): ReactNode {
         </div>
       )}
 
+      {persistence.quarantined.length === 0 ? null : (
+        <Panel
+          eyebrow={`${persistence.quarantined.length} quarantined`}
+          title="Unreadable records"
+        >
+          <p>
+            These records are damaged or come from a newer version. They are
+            kept unchanged and do not affect the rest of the library.
+          </p>
+          <div className="library-grid">
+            {persistence.quarantined.map((record) => (
+              <QuarantineCard
+                key={`${record.store}:${String(record.key)}`}
+                onNotice={setNotice}
+                record={record}
+              />
+            ))}
+          </div>
+        </Panel>
+      )}
+
       <Panel
         eyebrow={`${persistence.scenarios.length} of 30`}
         title="Saved scenarios"
       >
         {persistence.loading ? (
           <p className="empty-state">Reading browser-local scenarios…</p>
+        ) : persistence.availability !== "available" ? (
+          <p className="empty-state">Saved scenarios could not be read.</p>
         ) : persistence.scenarios.length === 0 ? (
           <div className="empty-state">
             <p>No saved scenarios in this browser.</p>
@@ -370,6 +462,8 @@ export function LibraryView(): ReactNode {
         </div>
         {persistence.loading ? (
           <p className="empty-state">Reading browser-local runs…</p>
+        ) : persistence.availability !== "available" ? (
+          <p className="empty-state">Saved runs could not be read.</p>
         ) : persistence.runs.length === 0 ? (
           <div className="empty-state">
             <p>No terminal run summaries have been saved.</p>

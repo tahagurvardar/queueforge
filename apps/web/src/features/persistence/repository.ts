@@ -1,6 +1,8 @@
 import type { ScenarioConfig } from "@queueforge/sim-core";
 
 import type {
+  LibraryContents,
+  QuarantinedRecord,
   SaveComparisonInput,
   SavedComparisonPair,
   SavedRunRecord,
@@ -30,6 +32,12 @@ export class RepositoryError extends Error {
 
 export interface QueueForgeRepository {
   close?(): void;
+
+  /** Reads every record on its own, so one bad record cannot hide the rest. */
+  loadLibrary(): Promise<LibraryContents>;
+  deleteQuarantined(
+    record: Pick<QuarantinedRecord, "store" | "key">,
+  ): Promise<void>;
 
   listScenarios(): Promise<readonly SavedScenarioRecord[]>;
   getScenario(id: string): Promise<SavedScenarioRecord | null>;

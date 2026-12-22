@@ -16,6 +16,7 @@ import { IndexedDbQueueForgeRepository } from "./indexeddb-repository";
 import { RepositoryError, type QueueForgeRepository } from "./repository";
 import type {
   PersistenceAvailability,
+  QuarantinedRecord,
   SaveComparisonInput,
   SavedComparisonPair,
   SavedRunRecord,
@@ -28,6 +29,7 @@ export interface PersistenceContextValue {
   readonly loading: boolean;
   readonly scenarios: readonly SavedScenarioRecord[];
   readonly runs: readonly SavedRunRecord[];
+  readonly quarantined: readonly QuarantinedRecord[];
   readonly error: string | null;
   readonly announcement: string;
   readonly refresh: () => Promise<void>;
@@ -48,6 +50,7 @@ export interface PersistenceContextValue {
     input: SaveComparisonInput,
   ) => Promise<SavedComparisonPair>;
   readonly deleteRun: (id: string) => Promise<void>;
+  readonly deleteQuarantined: (record: QuarantinedRecord) => Promise<void>;
 }
 
 const PersistenceContext = createContext<PersistenceContextValue | null>(null);
@@ -78,6 +81,9 @@ export function PersistenceProvider({
     [],
   );
   const [runs, setRuns] = useState<readonly SavedRunRecord[]>([]);
+  const [quarantined, setQuarantined] = useState<readonly QuarantinedRecord[]>(
+    [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState(
     "Checking browser-local storage.",
@@ -92,39 +98,52 @@ export function PersistenceProvider({
     setAnnouncement(message);
     if (caught instanceof RepositoryError && caught.code === "UNAVAILABLE") {
       setAvailability("unavailable");
+    } else {
+      setAvailability((current) =>
+        current === "checking" ? "unavailable" : current,
+      );
     }
   }, []);
 
-  const refresh = useCallback(async (): Promise<void> => {
+  /** Resolves to false when the stored records could not be read again. */
+  const reload = useCallback(async (): Promise<boolean> => {
     if (mounted.current) {
       setLoading(true);
     }
     try {
-      const [nextScenarios, nextRuns] = await Promise.all([
-        repository.listScenarios(),
-        repository.listRuns(),
-      ]);
+      const library = await repository.loadLibrary();
       if (!mounted.current) {
-        return;
+        return true;
       }
-      setScenarios(nextScenarios);
-      setRuns(nextRuns);
+      setScenarios(library.scenarios);
+      setRuns(library.runs);
+      setQuarantined(library.quarantined);
       setAvailability("available");
       setError(null);
       const scenarioLabel =
-        nextScenarios.length === 1 ? "scenario" : "scenarios";
-      const runLabel = nextRuns.length === 1 ? "run" : "runs";
+        library.scenarios.length === 1 ? "scenario" : "scenarios";
+      const runLabel = library.runs.length === 1 ? "run" : "runs";
+      const unreadable =
+        library.quarantined.length === 0
+          ? ""
+          : ` ${library.quarantined.length} unreadable ${library.quarantined.length === 1 ? "record is" : "records are"} quarantined.`;
       setAnnouncement(
-        `Local library ready with ${nextScenarios.length} ${scenarioLabel} and ${nextRuns.length} ${runLabel}.`,
+        `Local library ready with ${library.scenarios.length} ${scenarioLabel} and ${library.runs.length} ${runLabel}.${unreadable}`,
       );
+      return true;
     } catch (caught) {
       handleError(caught);
+      return false;
     } finally {
       if (mounted.current) {
         setLoading(false);
       }
     }
   }, [handleError, repository]);
+
+  const refresh = useCallback(async (): Promise<void> => {
+    await reload();
+  }, [reload]);
 
   useEffect(() => {
     const generation = lifecycleGeneration.current + 1;
@@ -146,10 +165,12 @@ export function PersistenceProvider({
     async <T,>(operation: () => Promise<T>, message: string): Promise<T> => {
       try {
         const result = await operation();
-        await refresh();
-        if (mounted.current) {
+        if ((await reload()) && mounted.current) {
           setAnnouncement(message);
-          setError(null);
+        } else if (mounted.current) {
+          const stale = `${message} The list could not be refreshed and may be out of date.`;
+          setError(stale);
+          setAnnouncement(stale);
         }
         return result;
       } catch (caught) {
@@ -157,7 +178,20 @@ export function PersistenceProvider({
         throw caught;
       }
     },
-    [handleError, refresh],
+    [handleError, reload],
+  );
+
+  // Stable, so that a page reading one run does not read it again on every update.
+  const getRun = useCallback(
+    async (id: string): Promise<SavedRunRecord | null> => {
+      try {
+        return await repository.getRun(id);
+      } catch (caught) {
+        handleError(caught);
+        throw caught;
+      }
+    },
+    [handleError, repository],
   );
 
   const value = useMemo<PersistenceContextValue>(
@@ -166,6 +200,7 @@ export function PersistenceProvider({
       loading,
       scenarios,
       runs,
+      quarantined,
       error,
       announcement,
       refresh,
@@ -198,14 +233,7 @@ export function PersistenceProvider({
           () => repository.deleteScenario(id),
           "Saved scenario deleted.",
         ),
-      getRun: async (id) => {
-        try {
-          return await repository.getRun(id);
-        } catch (caught) {
-          handleError(caught);
-          throw caught;
-        }
-      },
+      getRun,
       saveRun: (input) =>
         afterMutation(
           () => repository.saveRun(input),
@@ -218,14 +246,21 @@ export function PersistenceProvider({
         ),
       deleteRun: (id) =>
         afterMutation(() => repository.deleteRun(id), "Saved run deleted."),
+      deleteQuarantined: (record) =>
+        afterMutation(
+          () => repository.deleteQuarantined(record),
+          "Unreadable record deleted.",
+        ),
     }),
     [
       afterMutation,
       announcement,
       availability,
       error,
+      getRun,
       handleError,
       loading,
+      quarantined,
       refresh,
       repository,
       runs,
