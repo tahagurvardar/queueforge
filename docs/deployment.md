@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  subgraph anywhere["Static hosting, for example Vercel"]
+  subgraph anywhere["Host for Next.js, for example Vercel"]
     PAGES["Next.js pages"]
   end
   subgraph user["The computer of the user"]

@@ -115,7 +115,8 @@ described in [web-worker-architecture.md](web-worker-architecture.md).
 
 ## Security boundary
 
-The pages need no server code, secret or third-party origin. The service has no
+The server of the pages only renders them. It has no API, no storage and no
+secret, and the pages load nothing from other origins. The service has no
 login. It accepts loopback addresses, known host names, exact page origins and
 JSON bodies only, which keeps other websites and other machines out, but not
 other programs on the same computer. Public builds leave the service out of their

@@ -194,7 +194,8 @@ first come, first served, median:
 - The service has **no login**. It listens on loopback addresses only and refuses
   to start with any other. Do not make it public. Every program on the same
   computer can use it.
-- The pages can be hosted statically. The worker cannot run in functions with a
+- The pages need a host for Next.js, because some are rendered per request. They
+  store nothing there. The worker cannot run in functions with a
   time limit, such as Vercel Functions.
 - The Content Security Policy allows inline scripts, because Next.js puts its
   start scripts into static pages.
