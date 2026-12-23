@@ -11,6 +11,7 @@
     "start:api": "node dist/api-main.js",
     "start:worker": "node dist/worker-main.js",
     "test": "vitest run --config vitest.config.ts",
+    "test:coverage": "vitest run --config vitest.config.ts --coverage",
     "test:browser": "playwright test",
     "typecheck": "tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false"
   },

@@ -55,6 +55,10 @@ QueueForge does not model food safety, inventory, equipment dependencies, prepar
 
 Results compare behavior inside this synthetic model. They do not establish an overall best strategy, predict a real restaurant, or recommend real staffing.
 
+Version 1 records may hold a numeric seed outside 0 to 4,294,967,295. Engine
+1.0.1 reduces it modulo 2^32, so `4294967297` and `1` give the same run. This is
+kept so that old results repeat. New input with such a seed is rejected.
+
 ## Engine 2: serial stages
 
 - Work passes one to eight stages in a fixed order. Each stage has 1 to 64

@@ -5,6 +5,8 @@ import {
   createSimulation,
   DEFAULT_SCENARIO,
   parseNewScenario,
+  parseSerialScenario,
+  SERIAL_TEMPLATES,
   validateScenario,
 } from "../src/index.js";
 import { makeScenario } from "./fixtures.js";
@@ -34,6 +36,17 @@ describe("new scenario input", () => {
   it.each([0, 4_294_967_295, "any text"])("accepts the seed %s", (seed) => {
     expect(parseNewScenario({ ...makeScenario(), seed }).seed).toBe(seed);
   });
+
+  it.each([-1, 4_294_967_296, 1.5])(
+    "rejects the seed %s in a serial scenario",
+    (seed) => {
+      expect(
+        detailsOf(() =>
+          parseSerialScenario({ ...SERIAL_TEMPLATES[0]?.scenario, seed }),
+        ),
+      ).toContainEqual(expect.stringMatching(/^seed must be/));
+    },
+  );
 
   it("names unknown fields at every depth", () => {
     const scenario = makeScenario();

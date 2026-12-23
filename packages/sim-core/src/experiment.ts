@@ -171,7 +171,10 @@ export function parseExperimentSpec(input: unknown): ExperimentSpec {
           `${path}.`,
         ),
       );
-      if (!/^[a-z][a-z0-9-]{0,31}$/.test(String(variant.id))) {
+      if (
+        typeof variant.id !== "string" ||
+        !/^[a-z][a-z0-9-]{0,31}$/.test(variant.id)
+      ) {
         errors.push(`${path}.id must be a short lower-case identifier.`);
       }
       if (!isText(variant.name, 100)) {

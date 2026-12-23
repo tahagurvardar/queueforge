@@ -176,8 +176,11 @@ export class SerialSimulation {
 
   /** Processes up to `maxEvents` scheduled events and returns how many ran. */
   public advance(maxEvents = Number.POSITIVE_INFINITY): number {
-    if (!(maxEvents >= 1)) {
-      throw new RangeError("advance requires a positive event count.");
+    if (
+      maxEvents !== Number.POSITIVE_INFINITY &&
+      !(Number.isInteger(maxEvents) && maxEvents >= 1)
+    ) {
+      throw new RangeError("advance requires a positive whole event count.");
     }
     let count = 0;
     while (this.status === "RUNNING" && count < maxEvents) {

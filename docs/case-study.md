@@ -91,9 +91,13 @@ MB.
 | Import                                  | None                               | Scenarios, runs, experiments                |
 | Long work                               | Ends with the tab                  | Continues in the optional service           |
 | Known vulnerabilities, all dependencies | 69                                 | 0 on 2026-12-22                             |
-| Unit and integration tests              | 136                                | 456                                         |
+| Unit and integration tests              | 136                                | 476                                         |
 | Browser tests                           | 11                                 | 29                                          |
 | Validation                              | Linux                              | Windows and Linux                           |
+
+CI runs on hosted Windows and Linux runners. The first version 2 run to pass was
+[51060991240](https://github.com/tahagurvardar/queueforge/actions/runs/51060991240)
+on 2026-12-22.
 
 ## Limits
 

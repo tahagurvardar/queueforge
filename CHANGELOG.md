@@ -17,6 +17,15 @@
   retries, cancellation, idempotent submission, metrics, backup and restore.
 - Benchmarks, a secret scan, and CI on Windows and Linux with audits and pinned
   actions.
+- Coverage thresholds, worker failure tests and a guard against a slowdown of
+  the largest version 1 run.
+
+### Fixed
+
+- An experiment variant without a text `id` is rejected.
+- `SerialSimulation.advance` rejects a fraction instead of rounding it up.
+- Moderate accessibility findings on the home page and version 1 pages. The
+  accessibility gate now fails on them.
 
 ### Changed
 

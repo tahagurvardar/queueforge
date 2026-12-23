@@ -7,29 +7,19 @@ async function scanAccessibility(
   label: string,
 ): Promise<void> {
   const result = await new AxeBuilder({ page }).analyze();
-  const importantViolations = result.violations.filter((violation) =>
-    ["serious", "critical"].includes(violation.impact ?? ""),
+  const failing = result.violations.filter((violation) =>
+    ["moderate", "serious", "critical"].includes(violation.impact ?? ""),
   );
-  const moderateViolations = result.violations.filter(
-    (violation) => violation.impact === "moderate",
-  );
-  if (moderateViolations.length > 0) {
-    testInfo.annotations.push({
-      type: `axe-moderate:${label}`,
-      description: moderateViolations
-        .map((violation) => `${violation.id} (${violation.nodes.length})`)
-        .join(", "),
-    });
-  }
   await testInfo.attach(`axe-${label}`, {
     body: JSON.stringify(result.violations, null, 2),
     contentType: "application/json",
   });
   expect(
-    importantViolations,
-    `${label}: ${importantViolations
-      .map((violation) => `${violation.id} (${violation.nodes.length})`)
-      .join(", ")}`,
+    failing.map(
+      (violation) =>
+        `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
+    ),
+    label,
   ).toEqual([]);
 }
 
@@ -42,7 +32,7 @@ async function waitForTerminal(page: Page): Promise<void> {
   );
 }
 
-test("public, validation, and not-found states have no serious accessibility violations", async ({
+test("public, validation, and not-found states have no moderate or worse accessibility violations", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -98,9 +88,12 @@ test("populated library, run, replay, and comparison states remain accessible", 
 
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await scanAccessibility(page, testInfo, "populated-library");
+
+  await page.goto("/v1/simulate");
+  await scanAccessibility(page, testInfo, "v1-simulate");
 });
 
-test("version 2 pages have no serious accessibility violations", async ({
+test("version 2 pages have no moderate or worse accessibility violations", async ({
   page,
 }, testInfo) => {
   await page.goto("/simulate?template=warehouse");

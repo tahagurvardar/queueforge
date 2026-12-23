@@ -23,6 +23,9 @@ export default defineConfig({
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
       provider: "v8",
+      // Just under the current figures, so that a loss of tests fails.
+      // Pages and worker entry points are covered by the browser tests.
+      thresholds: { statements: 70, branches: 65, functions: 65, lines: 70 },
     },
     // Hang guard only. Coverage instrumentation can push a DOM test past 5 s.
     testTimeout: 15_000,

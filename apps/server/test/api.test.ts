@@ -167,6 +167,23 @@ describe("export and import", () => {
     expect({ spec, result }).toEqual({ spec: file.spec, result: file.result });
   });
 
+  it("answers 201 only when an import stores something new", async () => {
+    const file = await finishedExport();
+    const post = async (body: unknown): Promise<number> =>
+      (
+        await fetch(`${base}/v1/imports`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      ).status;
+    const specOnly = { ...file, result: null };
+    expect(await post(specOnly)).toBe(201); // new experiment
+    expect(await post(specOnly)).toBe(200);
+    expect(await post(file)).toBe(201); // known experiment, new result
+    expect(await post(file)).toBe(200);
+  });
+
   it("rejects a report that its data does not support", async () => {
     const file = await finishedExport();
     const [first, ...rest] = file.result.replications;

@@ -60,6 +60,7 @@ export function LiveLine(): ReactNode {
   const { scenario } = TEMPLATE;
   return (
     <section aria-label="Live example" className={styles.line}>
+      <h2 className="sr-only">Live example</h2>
       <div className={styles.lineHead}>
         <p>
           <strong>{scenario.name}</strong>, simulated in your browser right now

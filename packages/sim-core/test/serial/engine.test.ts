@@ -476,3 +476,16 @@ describe("scenario validation", () => {
     throw new Error("Expected a configuration error.");
   });
 });
+
+describe("advance arguments", () => {
+  it.each([0, -1, 1.5, Number.NaN, Number.NEGATIVE_INFINITY])(
+    "rejects %s events without processing any",
+    (count) => {
+      const simulation = new SerialSimulation(
+        singleStage({ kind: "EXPONENTIAL", meanMs: 120_000 }),
+      );
+      expect(() => simulation.advance(count)).toThrow(RangeError);
+      expect(simulation.advance(1)).toBe(1);
+    },
+  );
+});

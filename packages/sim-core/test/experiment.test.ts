@@ -212,3 +212,15 @@ describe("experiments", () => {
     }
   });
 });
+
+describe("variant identifiers", () => {
+  it.each([undefined, null, 1, true, {}])("rejects the id %s", (id) => {
+    const input = spec();
+    expect(() =>
+      parseExperimentSpec({
+        ...input,
+        variants: [{ ...input.variants[0], id }],
+      }),
+    ).toThrow(ConfigurationError);
+  });
+});

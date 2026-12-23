@@ -61,6 +61,9 @@ jobs:
       - run: pnpm build
       # Includes the golden digests, migrations and worker crash tests.
       - run: pnpm test
+      # Fails when coverage falls below the thresholds in the Vitest configs.
+      - run: pnpm test:coverage
+        if: runner.os == 'Linux'
       - run: pnpm harness
 
   browser:

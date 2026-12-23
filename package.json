@@ -29,7 +29,7 @@
     "server:restore": "pnpm --filter @queueforge/server maintenance restore",
     "test": "vitest run && pnpm --filter @queueforge/web test && pnpm --filter @queueforge/server test",
     "test:a11y": "pnpm --filter @queueforge/web test:a11y",
-    "test:coverage": "vitest run --coverage && pnpm --filter @queueforge/web test:coverage",
+    "test:coverage": "vitest run --coverage && pnpm --filter @queueforge/web test:coverage && pnpm --filter @queueforge/server test:coverage",
     "test:server": "pnpm --filter @queueforge/server test",
     "test:watch": "vitest",
     "typecheck": "tsc -b && pnpm typecheck:test && pnpm --filter @queueforge/web typecheck && pnpm --filter @queueforge/server typecheck",
