@@ -1,6 +1,7 @@
 import { digest } from "./digest.js";
 import { ConfigurationError } from "./errors.js";
 import {
+  experimentMetrics,
   parseExperimentSpec,
   summariseExperiment,
   type ExperimentReport,
@@ -50,6 +51,62 @@ export class ExportFileError extends Error {
 const invalid = (message: string): ExportFileError =>
   new ExportFileError("INVALID_FILE", message);
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isDigest = (value: unknown): value is string =>
+  typeof value === "string" && /^qf-[0-9a-f]{16}$/.test(value);
+
+const isMetricValue = (value: unknown): value is number | null =>
+  value === null ||
+  (typeof value === "number" &&
+    Number.isFinite(value) &&
+    Math.abs(value) <= Number.MAX_SAFE_INTEGER);
+
+const REP_SHAPE = { index: true, seed: true, runs: true } as const;
+const RUN_SHAPE = {
+  variantId: true,
+  workloadDigest: true,
+  eventDigest: true,
+  complete: true,
+  metrics: true,
+} as const;
+
+function isValidReplication(
+  entry: unknown,
+  position: number,
+  spec: ExperimentSpec,
+  allowedMetrics: ReadonlySet<string>,
+): boolean {
+  if (
+    !isRecord(entry) ||
+    unknownFieldErrors(entry, REP_SHAPE).length > 0 ||
+    entry.index !== position ||
+    entry.seed !==
+      digest({ experimentSeed: spec.seed, replication: position }) ||
+    !Array.isArray(entry.runs) ||
+    entry.runs.length !== spec.variants.length
+  ) {
+    return false;
+  }
+  return entry.runs.every((run, variantIndex) => {
+    if (
+      !isRecord(run) ||
+      unknownFieldErrors(run, RUN_SHAPE).length > 0 ||
+      run.variantId !== spec.variants[variantIndex]?.id ||
+      !isDigest(run.workloadDigest) ||
+      !isDigest(run.eventDigest) ||
+      typeof run.complete !== "boolean" ||
+      !isRecord(run.metrics)
+    ) {
+      return false;
+    }
+    return Object.entries(run.metrics).every(
+      ([key, value]) => allowedMetrics.has(key) && isMetricValue(value),
+    );
+  });
+}
+
 /**
  * The report is computed again from the replications, so a file cannot carry a
  * report that its own data does not support. Whether the replications are
@@ -81,14 +138,15 @@ function parseResult(
   let recomputed: ExperimentReport;
   try {
     const results = replications as ReplicationResult[];
-    const isPlausible = results.every(
-      ({ index, seed, runs }, position) =>
-        index === position &&
-        seed === digest({ experimentSeed: spec.seed, replication: index }) &&
-        runs.length === spec.variants.length,
+    const allowedMetrics = new Set(experimentMetrics(spec).map(({ id }) => id));
+    const isPlausible = replications.every((entry, position) =>
+      isValidReplication(entry, position, spec, allowedMetrics),
     );
+    if (!isPlausible) {
+      throw new Error("Invalid replication payload");
+    }
     recomputed = summariseExperiment(spec, results);
-    if (!isPlausible || digest(recomputed) !== digest(report)) {
+    if (digest(recomputed) !== digest(report)) {
       throw new Error("Mismatch");
     }
   } catch {

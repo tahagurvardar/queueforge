@@ -9,6 +9,7 @@ import {
   parseExportFile,
   runExperiment,
   SERIAL_TEMPLATES,
+  summariseExperiment,
   type ExperimentFile,
   type SerialScenario,
 } from "../src/index.js";
@@ -135,6 +136,53 @@ describe("export files", () => {
         }),
       ),
     ).toBe("UNSUPPORTED_VERSION");
+  });
+
+  it("refuses malformed inner replication payloads even with a recomputed report", () => {
+    const mutateAndResummarise = (change: (copy: Mutable) => void): unknown =>
+      altered((copy) => {
+        change(copy);
+        copy.result.report = summariseExperiment(
+          spec,
+          copy.result.replications as unknown as NonNullable<
+            ExperimentFile["result"]
+          >["replications"],
+        );
+      });
+    const firstRun = (copy: Mutable): Record<string, unknown> =>
+      (copy.result.replications[0] as { runs: Record<string, unknown>[] })
+        .runs[0] as Record<string, unknown>;
+
+    const cases: ((copy: Mutable) => void)[] = [
+      (copy) => {
+        (copy.result.replications[0] as Record<string, unknown>).extra = 1;
+      },
+      (copy) => {
+        firstRun(copy).extra = 1;
+      },
+      (copy) => {
+        firstRun(copy).workloadDigest = 12345;
+        firstRun(copy).eventDigest = { bogus: true };
+      },
+      (copy) => {
+        firstRun(copy).complete = "yes";
+      },
+      (copy) => {
+        (firstRun(copy).metrics as Record<string, unknown>).evil = "x";
+      },
+      (copy) => {
+        for (const rep of copy.result.replications) {
+          const runs = (rep as { runs: { metrics: Record<string, number> }[] })
+            .runs;
+          for (const run of runs) {
+            run.metrics["lead-time-mean"] = 1e308;
+          }
+        }
+      },
+    ];
+    for (const mutate of cases) {
+      expect(codeOf(mutateAndResummarise(mutate))).toBe("INVALID_FILE");
+    }
   });
 });
 
